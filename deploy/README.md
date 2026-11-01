@@ -202,6 +202,51 @@ curl -sI http://jeux.local/                    # 200, les jeux sont toujours là
 systemctl is-active readsb tar1090 avahi-alias-adsb lighttpd
 ```
 
+### Mettre à jour readsb
+
+`readsb` est compilé sur le Pi par le script de wiedehopf. Les outils de compilation
+(`gcc`, `make`, `libusb-1.0-0-dev`, `librtlsdr-dev`…) restent installés exprès. Les sources,
+elles, ont été supprimées après l'installation : le script les retélécharge.
+
+```bash
+# Sur le Pi : récupérer le script et le relire avant de le lancer.
+wget -O /tmp/readsb-install.sh https://raw.githubusercontent.com/wiedehopf/adsb-scripts/master/readsb-install.sh
+less /tmp/readsb-install.sh
+sudo install -m 755 -o root /tmp/readsb-install.sh /root/readsb-install.sh
+
+# Lancer en tâche détachée : la compilation prend ~20 min sur le Pi 1,
+# et une coupure SSH ne doit pas l'interrompre.
+sudo systemd-run --unit=readsb-build --nice=10 \
+  -p StandardOutput=file:/var/log/readsb-build.log \
+  -p StandardError=file:/var/log/readsb-build.log \
+  /bin/bash /root/readsb-install.sh no-tar1090
+
+# Suivre, puis vérifier le résultat (Result=success).
+sudo tail -f /var/log/readsb-build.log
+systemctl show readsb-build -p Result -p ExecMainStatus
+```
+
+Ce que fait le script, à savoir :
+
+- `no-tar1090` : **indispensable**. Sans cette option, le script réinstalle tar1090, ce qui
+  retouche la conf lighttpd (voir la remarque sur `mod_setenv` plus haut).
+- `/etc/default/readsb` **n'est pas écrasé** : il n'est créé que s'il manque. En cas de perte,
+  la config de référence est dans `/root/readsb.config.sdr` (clé SN `77771111153705700`,
+  gain 49.6, ppm 177 mesuré, lat/lon de la maison).
+- `/usr/bin/readsb` et `/lib/systemd/system/readsb.service` sont remplacés, puis readsb redémarre :
+  la réception est coupée quelques secondes, mais les jeux ne sont pas touchés.
+
+Vérifier ensuite :
+
+```bash
+readsb --version
+sudo journalctl -u readsb -n 20 --no-pager | grep -E "invoked by|rtlsdr|tuner"   # bonnes options, clé trouvée
+jq '.last1min.messages, .aircraft_with_pos' /run/readsb/stats.json            # des messages, des avions
+curl -s -o /dev/null -w '%{http_code}\n' http://jeux.local/                    # 200
+```
+
+Pour finir le ménage : `sudo rm -rf /root/readsb-install.sh /var/log/readsb-build.log /usr/local/share/adsb-wiki`.
+
 ---
 
 ## Dépannage
