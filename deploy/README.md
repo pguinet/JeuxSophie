@@ -160,6 +160,50 @@ systemctl is-active avahi-alias-challenge lighttpd
 
 ---
 
+## Adresse adsb.local (carte ADS-B, pour Pascal)
+
+Depuis le 2026-11-01, le Pi fait aussi récepteur ADS-B : clé RTL-SDR, `readsb` de wiedehopf
+compilé avec RTL-SDR (`adsb-scripts/readsb-install.sh no-tar1090`, config dans
+`/etc/default/readsb`, sauvegarde dans `/root/readsb.config.sdr`) et la carte **tar1090**
+(script wiedehopf, sert `/tar1090/` via `conf-enabled/88-tar1090.conf`).
+
+La carte est servie à la racine de `http://adsb.local/` (aussi sous `http://jeux.local/tar1090/`) :
+
+- `89-adsb.conf` : pour l'hôte `adsb.local`, réécrit chaque URL vers `/tar1090/…`, si bien
+  que les alias et en-têtes de `88-tar1090.conf` s'appliquent tels quels.
+- `avahi-alias-adsb.service` : alias mDNS `adsb.local`, même principe que pour challenge.
+
+⚠️ Le script tar1090 a créé `conf-enabled/07-mod_setenv.conf` : la ligne `mod_setenv` de
+`50-jeux.conf` est donc commentée (lighttpd refuse un module chargé deux fois).
+
+Installation :
+
+```bash
+# Depuis le poste de dev :
+scp deploy/89-adsb.conf deploy/avahi-alias-adsb.service sophie@jeux.local:/tmp/
+```
+
+```bash
+# Sur le Pi :
+sudo cp /tmp/avahi-alias-adsb.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now avahi-alias-adsb.service
+
+sudo cp /tmp/89-adsb.conf /etc/lighttpd/conf-available/
+sudo lighttpd-enable-mod adsb
+sudo /usr/sbin/lighttpd -tt -f /etc/lighttpd/lighttpd.conf && sudo systemctl restart lighttpd
+```
+
+Vérifications :
+
+```bash
+curl -s http://adsb.local/ | grep '<title>'   # tar1090
+curl -sI http://jeux.local/                    # 200, les jeux sont toujours là
+systemctl is-active readsb tar1090 avahi-alias-adsb lighttpd
+```
+
+---
+
 ## Dépannage
 
 | Symptôme | Piste |

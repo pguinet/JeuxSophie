@@ -58,6 +58,8 @@ Le script utilise `rsync -az --delete` (fichiers modifiés uniquement, suppressi
 
 **Adresse à part `challenge.local`** : `challenge/` est servi à la racine de `http://challenge.local/`. Côté Pi, c'est un alias mDNS (service systemd `avahi-alias-challenge`, `deploy/avahi-alias-challenge.service`, via `avahi-publish`) plus un vhost lighttpd (bloc `$HTTP["host"]` en fin de `deploy/50-jeux.conf`, docroot `/var/www/jeux/challenge`). Ces deux fichiers ne sont pas déployés par `deploy.sh` (`deploy/` est exclu) : voir « Adresse challenge.local » dans `deploy/README.md`. Le jeu n'utilise que des chemins relatifs, donc il marche aussi bien sous `/challenge/` (dev) qu'à la racine.
 
+**Le Pi fait aussi récepteur ADS-B** (pour Pascal, depuis le 2026-11-01) : `readsb` wiedehopf + clé RTL-SDR, carte tar1090 sur `http://adsb.local/` (et `jeux.local/tar1090/`). Fichiers `deploy/89-adsb.conf` et `deploy/avahi-alias-adsb.service`, voir « Adresse adsb.local » dans `deploy/README.md`. Le script tar1090 charge `mod_setenv` (`conf-enabled/07-mod_setenv.conf`), d'où la ligne commentée dans `50-jeux.conf`. Après un `systemctl restart lighttpd`, compter ~10 s avant que le Pi 1 réponde.
+
 > Note : `jeux.local` est le hostname du Pi. `pascal.local` reste l'adresse du serveur de dev local lancé à la main.
 
 ### Accès direct au Pi (SSH)
