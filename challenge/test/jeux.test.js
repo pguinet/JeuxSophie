@@ -11,10 +11,10 @@ const ATTENDU = { quiz: 15, image: 10, ecoute: 10, phrases: 8, course: 60, cultu
     vraifaux: 15, intrus: 10, contraires: 12, heure: 10, pendu: 5, lettres: 8, ecoutephrases: 10, concours: 45 };
 const FAMILLES = { mots: ['image', 'relier', 'intrus', 'contraires', 'pendu', 'lettres'],
     grammaire: ['phrases', 'vraifaux', 'heure'], ecoute: ['ecoute', 'ecoutephrases'],
-    defis: ['quiz', 'course', 'culture', 'survie', 'concours'] };
+    defis: ['quiz', 'course', 'culture', 'survie', 'concours'], jeux2d: ['parcours'] };
 const TYPES = { qcm: ['quiz', 'image', 'ecoute', 'course', 'culture', 'vraifaux', 'intrus', 'contraires', 'heure',
     'ecoutephrases', 'survie', 'concours'], phrases: ['phrases'], relier: ['relier'], pendu: ['pendu'],
-lettres: ['lettres'] };
+lettres: ['lettres'], plateforme: ['parcours'] };
 const norm = t => String(t).trim().toLowerCase();
 // Les parties à graine sont coûteuses (leurres proches) : on les garde pour les tests sur 200 graines.
 const cache = new Map();
@@ -24,9 +24,9 @@ const partie = (id, g) => {
     return cache.get(k);
 };
 
-test('16 jeux et leurs familles', () => {
-    assert.equal(JEUX.length, 16);
-    assert.equal(new Set(JEUX.map(j => j.id)).size, 16);
+test('17 jeux et leurs familles', () => {
+    assert.equal(JEUX.length, 17);
+    assert.equal(new Set(JEUX.map(j => j.id)).size, 17);
     for (const [f, ids] of Object.entries(FAMILLES)) {
         assert.deepEqual(JEUX.filter(j => j.famille === f).map(j => j.id).sort(), [...ids].sort());
     }
@@ -35,6 +35,18 @@ test('16 jeux et leurs familles', () => {
     }
     for (const j of JEUX) assert.ok(j.nom && j.emoji && j.couleur && j.aide, j.id);
     assert.equal(JEUX.find(j => j.id === 'survie').vies, 3);
+});
+
+test('parcours : 15 questions QCM par niveau, sans doublon', () => {
+    const r = genererPartie('parcours', mulberry32(7));
+    const all = [];
+    for (const n of [1, 2, 3]) {
+        assert.ok(r[n].length >= 15, `niveau ${n}`);
+        assert.ok(r[n].every(q => q.niveau === n && q.choix.length === 4
+            && q.choix.filter(c => c.juste).length === 1 && !q.audio), `niveau ${n}`);
+        all.push(...r[n]);
+    }
+    assert.equal(new Set(all.map(q => q.cle)).size, all.length);
 });
 
 test('tailles des parties', () => {

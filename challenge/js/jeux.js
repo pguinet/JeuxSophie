@@ -42,6 +42,8 @@ export const JEUX = [
         aide: 'Écoute la phrase et choisis sa traduction' },
     { id: 'survie', famille: 'defis', nom: 'Survie', emoji: '❤️', couleur: '#b91c1c', type: 'qcm', vies: 3,
         aide: '3 vies : de plus en plus dur, jusqu\'où iras-tu ?' },
+    { id: 'parcours', famille: 'jeux2d', nom: 'Le parcours', emoji: '🏃‍♀️', couleur: '#16a34a', type: 'plateforme', vies: 3,
+        aide: 'Cours, saute et bats les monstres en anglais !' },
     { id: 'concours', famille: 'defis', nom: 'Le concours', emoji: '🏆', couleur: '#1e40af', type: 'qcm',
         aide: '45 questions, comme le vrai concours' },
 ];
@@ -307,7 +309,8 @@ const TYPES_SURVIE = [
 
 export const NIVEAU_SURVIE = i => (i < 10 ? 1 : i < 25 ? 2 : 3);
 
-function survie(rng) {
+// Réserve de tirage partagée : piles par `type:niveau`, clés et filtre anti-doublon communs.
+function creerReserve(rng, exclus = []) {
     const piles = new Map();   // `${type}:${niveau}` → éléments restants (mélangés)
     const pile = (t, niv) => {
         const k = `${t}:${niv}`;
@@ -317,12 +320,11 @@ function survie(rng) {
     const cles = new Set();
     const filtre = creerFiltre();
     const accepte = q => !cles.has(q.cle) && filtre(q);
-    const res = [];
-    let tour = Math.floor(rng() * TYPES_SURVIE.length);
-    for (let i = 0; i < 150; i++) {
-        const niv = NIVEAU_SURVIE(i);
-        // Tourniquet sur les seuls types qui existent à ce niveau (l'heure est de niveau 2).
-        const dispo = TYPES_SURVIE.map((_, t) => t).filter(t => !TYPES_SURVIE[t].heure || niv === 2);
+    // Tire une question du niveau `niv` : tourniquet (départ `tour`) sur les seuls types
+    // qui existent à ce niveau (l'heure est de niveau 2). null si plus rien.
+    return function tirer(niv, tour) {
+        const dispo = TYPES_SURVIE.map((_, t) => t)
+            .filter(t => (!TYPES_SURVIE[t].heure || niv === 2) && !exclus.includes(TYPES_SURVIE[t].banque));
         for (let d = 0; d < dispo.length; d++) {
             const t = dispo[(tour + d) % dispo.length];
             let q = null;
@@ -338,9 +340,39 @@ function survie(rng) {
                     if (accepte(c)) q = c;
                 }
             }
-            if (q) { cles.add(q.cle); res.push(q); break; }
+            if (q) { cles.add(q.cle); return q; }
         }
+        return null;
+    };
+}
+
+function survie(rng) {
+    const tirer = creerReserve(rng);
+    const res = [];
+    let tour = Math.floor(rng() * TYPES_SURVIE.length);
+    for (let i = 0; i < 150; i++) {
+        const q = tirer(NIVEAU_SURVIE(i), tour);
+        if (q) res.push(q);
         tour++;
+    }
+    return res;
+}
+
+// --- Parcours (plateforme 2D) : une réserve de questions rangées par niveau ---
+
+const QUESTIONS_PARCOURS = 15;
+
+function parcours(rng) {
+    // Pas de vrai ou faux : il n'a que 2 choix, le parcours veut des QCM à 4 réponses.
+    const tirer = creerReserve(rng, [VRAIFAUX]);
+    const res = { 1: [], 2: [], 3: [] };
+    let tour = Math.floor(rng() * TYPES_SURVIE.length);
+    for (const niv of [1, 2, 3]) {
+        for (let i = 0; i < QUESTIONS_PARCOURS; i++, tour++) {
+            const q = tirer(niv, tour);
+            if (!q) break;
+            res[niv].push(q);
+        }
     }
     return res;
 }
@@ -394,6 +426,7 @@ export function genererPartie(idJeu, rng = Math.random) {
     case 'lettres': return lettres(rng);
     case 'ecoutephrases': return tirerParNiveau(PHRASES, 10, rng).map(p => qEcoutePhrase(p, rng));
     case 'survie': return survie(rng);
+    case 'parcours': return parcours(rng);
     case 'concours': return concours(rng);
     default: throw new Error(`Jeu inconnu : ${idJeu}`);
     }
