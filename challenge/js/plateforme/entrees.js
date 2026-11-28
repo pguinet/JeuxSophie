@@ -1,5 +1,5 @@
 // challenge/js/plateforme/entrees.js
-// État des touches du parcours (pur) : ←/→ pour avancer, Espace ou ↑ pour sauter.
+// État des commandes du parcours (pur) : ←/→ pour avancer, Espace ou ↑ pour sauter, ou boutons à toucher.
 
 const TOUCHES = { ArrowLeft: 'gauche', ArrowRight: 'droite', ArrowUp: 'saut', ' ': 'saut' };
 
@@ -29,4 +29,19 @@ export function vider(e) {
     e.gauche = false;
     e.droite = false;
     e.saut = false;
+}
+
+// Boutons à toucher (téléphone) : `action` = 'gauche' | 'droite' | 'saut'.
+export function appuyer(e, action, enfonce) {
+    if (Object.hasOwn(e, action)) e[action] = enfonce;
+}
+
+// Nombre de tuiles visibles en largeur selon la forme de l'écran : 20 sur un écran large,
+// 11 sur un téléphone tenu en hauteur (sinon le décor serait minuscule).
+export const VUE_LARGE = 20;
+export const VUE_ETROITE = 11;
+export function largeurVue(largeurEcran, hauteurEcran) {
+    const r = largeurEcran / Math.max(1, hauteurEcran);
+    const f = Math.min(1, Math.max(0, (r - 0.6) / 0.7));
+    return Math.round(VUE_ETROITE + f * (VUE_LARGE - VUE_ETROITE));
 }

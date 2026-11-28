@@ -861,3 +861,36 @@ body {
     box-shadow: 0 6px 0 rgba(0, 0, 0, .15); }
 .plateforme-bandeau.bon { color: #15803d; }
 .plateforme-bandeau.faux { color: #b91c1c; }
+
+/* Boutons à toucher du parcours (téléphone, tablette) */
+.plateforme-tactile { display: none; }
+.plateforme.tactile .plateforme-tactile { display: block; }
+.plateforme-question:not([hidden]) ~ .plateforme-tactile,
+.plateforme-bandeau:not([hidden]) ~ .plateforme-tactile { display: none; }
+.plateforme-tactile-btn {
+    position: absolute; bottom: 10px; width: 64px; height: 64px; border: none; border-radius: 50%;
+    background: rgba(255, 255, 255, .55); font-size: 30px; line-height: 1;
+    box-shadow: 0 4px 0 rgba(0, 0, 0, .2);
+    touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.plateforme-tactile-btn.gauche { left: 10px; }
+.plateforme-tactile-btn.droite { left: 84px; }
+.plateforme-tactile-btn.saut { right: 10px; width: 76px; height: 76px; }
+.plateforme-tactile-btn.appuye { background: rgba(255, 255, 255, .95); transform: translateY(3px);
+    box-shadow: 0 1px 0 rgba(0, 0, 0, .2); }
+.plateforme.tactile .plateforme-canvas { touch-action: none; }
+
+/* Petit écran : la question d'un monstre prend tout l'écran au lieu d'être serrée dans le décor */
+@media (max-width: 720px), (max-height: 520px) {
+    .plateforme-question { position: fixed; z-index: 10; width: calc(100vw - 24px); max-height: calc(100dvh - 24px); }
+    .plateforme-question .choix-btn { min-height: 52px; }
+}
+
+/* Téléphone couché : en-tête resserré pour laisser la place au décor */
+@media (max-height: 520px) {
+    #app:has(.plateforme) { padding: 6px 12px; }
+    .plateforme { gap: 6px; }
+    .plateforme .jeu-entete { padding: 4px 10px; }
+    .plateforme .btn-maison { width: 40px; height: 40px; font-size: 20px; }
+    .plateforme.tactile .plateforme-aide { display: none; }
+}

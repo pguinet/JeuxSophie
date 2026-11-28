@@ -1,5 +1,5 @@
 // challenge/js/ui-plateforme.js
-// Écran du jeu de plateforme « Le parcours » : canvas 2D, clavier, fenêtre de question.
+// Écran du jeu de plateforme « Le parcours » : canvas 2D, clavier ou boutons à toucher, fenêtre de question.
 // Le monde vit dans plateforme/moteur.js et les combats dans plateforme/combat.js ;
 // ce module ne fait que dessiner, lire le clavier et afficher les questions.
 import { NIVEAU_1 } from './plateforme/niveau.js';
@@ -7,12 +7,11 @@ import {
     creerMonde, pas, rangMonstre, LARGEUR_JOUEUR, HAUTEUR_JOUEUR, LARGEUR_MONSTRE, HAUTEUR_MONSTRE,
 } from './plateforme/moteur.js';
 import { creerCombats, ouvrirCombat, repondreCombat, pointsParcours, resultatParcours } from './plateforme/combat.js';
-import { creerEntrees, toucheBas, toucheHaut, lire, vider } from './plateforme/entrees.js';
+import { creerEntrees, toucheBas, toucheHaut, lire, vider, appuyer, largeurVue } from './plateforme/entrees.js';
 import { creer, creerEntete, bonusVolant } from './ui-commun.js';
 import { avatarSVG } from './avatar.js';
 import * as audio from './audio.js';
 
-const LARGEUR_VUE = 20;          // tuiles visibles en largeur
 const DELAI_BON = 900;
 const DELAI_FAUX = 1400;
 const DELAI_FIN = 1600;
@@ -46,8 +45,42 @@ export function lancerPlateforme(app, jeu, reserve, { look, onFin, onQuitter }) 
     carte.hidden = true;
     const bandeau = creer('div', 'plateforme-bandeau');
     bandeau.hidden = true;
-    zone.append(canvas, carte, bandeau);
+    // Boutons à toucher (téléphone), posés sur le décor ; cachés pendant une question.
+    const tactile = creer('div', 'plateforme-tactile');
+    const BOUTONS_TACTILES = [
+        { action: 'gauche', texte: '⬅️', classe: 'gauche' },
+        { action: 'droite', texte: '➡️', classe: 'droite' },
+        { action: 'saut', texte: '⬆️', classe: 'saut' },
+    ];
+    for (const { action, texte, classe } of BOUTONS_TACTILES) {
+        const b = creer('button', `plateforme-tactile-btn ${classe}`, texte);
+        b.type = 'button';
+        b.setAttribute('aria-label', { gauche: 'Reculer', droite: 'Avancer', saut: 'Sauter' }[action]);
+        const relacher = () => { appuyer(entrees, action, false); b.classList.remove('appuye'); };
+        b.addEventListener('pointerdown', ev => {
+            ev.preventDefault();
+            audio.initAudio();
+            b.setPointerCapture?.(ev.pointerId);
+            appuyer(entrees, action, true);
+            b.classList.add('appuye');
+        });
+        b.addEventListener('pointerup', relacher);
+        b.addEventListener('pointercancel', relacher);
+        b.addEventListener('lostpointercapture', relacher);
+        b.addEventListener('contextmenu', ev => ev.preventDefault());   // appui long : pas de menu
+        tactile.append(b);
+    }
+    zone.append(canvas, carte, bandeau, tactile);
     ecran.append(entete, zone, aide);
+
+    // Mode tactile : écran tactile détecté, ou dès qu'un doigt touche l'écran.
+    function passerTactile() {
+        ecran.classList.add('tactile');
+        aide.textContent = '⬅️ ➡️ pour avancer · ⬆️ pour sauter';
+    }
+    if (window.matchMedia?.('(any-pointer: coarse)').matches) passerTactile();
+    const surToucher = ev => { if (ev.pointerType === 'touch') passerTactile(); };
+    document.addEventListener('pointerdown', surToucher);
     app.replaceChildren(ecran);
 
     // Avatar : le SVG de la figurine, converti une fois en image.
@@ -59,9 +92,10 @@ export function lancerPlateforme(app, jeu, reserve, { look, onFin, onQuitter }) 
     // --- Taille du canvas (net sur écran haute densité) ---
     function redimensionner() {
         const largeur = zone.clientWidth || 800;
-        // Hauteur : celle d'une vue de LARGEUR_VUE tuiles, sans dépasser l'écran (en-tête et aide compris).
+        // Hauteur : celle d'une vue de largeurVue() tuiles, sans dépasser l'écran (en-tête et aide compris).
         const place = Math.max(240, window.innerHeight - zone.getBoundingClientRect().top - 50);
-        const hauteur = Math.round(Math.min(largeur * niveau.hauteur / LARGEUR_VUE, place));
+        const vue = largeurVue(window.innerWidth, window.innerHeight);
+        const hauteur = Math.round(Math.min(largeur * niveau.hauteur / vue, place));
         const dpr = window.devicePixelRatio || 1;
         canvas.style.height = `${hauteur}px`;
         canvas.width = Math.round(largeur * dpr);
@@ -356,6 +390,7 @@ export function lancerPlateforme(app, jeu, reserve, { look, onFin, onQuitter }) 
         document.removeEventListener('keyup', surToucheHaut);
         window.removeEventListener('blur', surFlou);
         window.removeEventListener('resize', redimensionner);
+        document.removeEventListener('pointerdown', surToucher);
     }
 
     function terminer() {
