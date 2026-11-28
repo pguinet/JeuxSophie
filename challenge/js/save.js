@@ -5,15 +5,28 @@ import { nouvellesFusees, fuseesValides } from './fusees.js';
 
 export const CLE = 'biggest_save';
 export const PSEUDO_MAX = 16;
+// Remise à zéro des classements (demande de Sophie, 2026-11-28 : les fusées étaient à un million).
+// Augmenter REMISE_CLASSEMENT pour en refaire une ; elle est appliquée une seule fois au chargement.
+export const REMISE_CLASSEMENT = 1;
+export const POINTS_REMISE = 10000;
 
 export function nouvelleSauvegarde() {
     return { v: 1, profil: null, total: 0, meilleurs: {}, parties: 0, muet: false, jour: { index: 0, points: 0 },
-        fusees: nouvellesFusees() };
+        fusees: nouvellesFusees(), remise: REMISE_CLASSEMENT };
 }
 
 function profilValide(p) {
     return p && typeof p === 'object' && typeof p.pseudo === 'string' && validerPseudo(p.pseudo)
         && typeof p.creeLe === 'string' ? p : null;
+}
+
+// Remet les classements à zéro : Sophie repart avec POINTS_REMISE points, les joueurs inventés
+// repartent de leurs points de départ (departClassement) et les bonus des fusées sont effacés.
+function remettreAZero(e, maintenant) {
+    if (!e.profil) return { ...e, remise: REMISE_CLASSEMENT };
+    return { ...e, remise: REMISE_CLASSEMENT, total: POINTS_REMISE, jour: { index: jourIndex(maintenant), points: 0 },
+        fusees: { ...nouvellesFusees(), maj: maintenant.getTime() },
+        profil: { ...e.profil, departClassement: maintenant.toISOString() } };
 }
 
 // Points du jour : { index: numéro du jour, points gagnés ce jour-là }.
@@ -22,7 +35,7 @@ function jourValide(j) {
     return ok ? { index: j.index, points: j.points } : { index: 0, points: 0 };
 }
 
-export function charger(storage = globalThis.localStorage) {
+export function charger(storage = globalThis.localStorage, maintenant = new Date()) {
     try {
         const d = JSON.parse(storage.getItem(CLE));
         if (!d || typeof d !== 'object' || d.v !== 1) return nouvelleSauvegarde();
@@ -38,7 +51,7 @@ export function charger(storage = globalThis.localStorage) {
         if (m && typeof m === 'object' && !Array.isArray(m)) {
             for (const [k, v] of Object.entries(m)) if (Number.isFinite(v)) e.meilleurs[k] = v;
         }
-        return e;
+        return d.remise === REMISE_CLASSEMENT ? e : remettreAZero(e, maintenant);
     } catch {
         return nouvelleSauvegarde();
     }

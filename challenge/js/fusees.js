@@ -1,14 +1,16 @@
 // challenge/js/fusees.js
 // Les joueurs « fusées » 🚀 (idée de Sophie) : toutes les 30 minutes, pendant 10 minutes
 // (hh:00–hh:10 et hh:30–hh:40), chaque joueur inventé qui est devant Sophie au classement
-// Total gagne 100 points par minute. Ça continue même jeu fermé : on rattrape à l'ouverture.
-import { bots, pointsBot, pointsBotJour, gainJour, fractionJournee } from './classement.js';
+// Total gagne 100 points par minute, sans dépasser 5 000 points par jour.
+// Ça continue même jeu fermé : on rattrape à l'ouverture.
+import { bots, pointsBot, pointsBotJour, gainJour, fractionJournee, debutClassement } from './classement.js';
 import { jourIndex } from './jour.js';
 
 export const GAIN_FUSEE = 100;          // points gagnés à chaque minute de période
 export const DUREE_PERIODE = 10;        // minutes de fusée…
 export const ECART_PERIODES = 30;       // … toutes les 30 minutes
 export const DELAI_DEPART_MS = 60000;   // pas de fusée pendant la 1ʳᵉ minute du compte
+export const PLAFOND_FUSEE_JOUR = 5000; // une fusée ne gagne pas plus de 5 000 points par jour (Sophie)
 const MINUTE = 60000;
 const RATTRAPAGE_MAX_MS = 400 * 86400000;   // au-delà, les gains trop anciens sont oubliés
 
@@ -95,7 +97,7 @@ export function avancerFusees(fusees, { profil, total, maintenant }) {
             if (jourCache !== null && jour === jourCache + 1) {
                 base = base.map((b, i) => b + gains[i]);
             } else {
-                base = joueurs.map(b => pointsBot(b, profil.creeLe, date) - pointsBotJour(b, date));
+                base = joueurs.map(b => pointsBot(b, debutClassement(profil), date) - pointsBotJour(b, date));
             }
             gains = joueurs.map(b => gainJour(b, jour));
             jourCache = jour;
@@ -105,9 +107,12 @@ export function avancerFusees(fusees, { profil, total, maintenant }) {
         joueurs.forEach((b, i) => {
             const bonus = f.bonus[b.id] ?? 0;
             const points = base[i] + Math.round(gains[i] * part) + bonus;
-            if (points > total) {   // devant Sophie (à égalité, Sophie est devant)
-                f.bonus[b.id] = bonus + GAIN_FUSEE;
-                f.bonusJour.parBot[b.id] = (f.bonusJour.parBot[b.id] ?? 0) + GAIN_FUSEE;
+            const duJour = f.bonusJour.parBot[b.id] ?? 0;
+            // Devant Sophie (à égalité, Sophie est devant), et plafond du jour pas encore atteint.
+            if (points > total && duJour < PLAFOND_FUSEE_JOUR) {
+                const gain = Math.min(GAIN_FUSEE, PLAFOND_FUSEE_JOUR - duJour);
+                f.bonus[b.id] = bonus + gain;
+                f.bonusJour.parBot[b.id] = duJour + gain;
             }
         });
     }

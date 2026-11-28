@@ -2,9 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    instantsFusees, estPeriodeFusee, avancerFusees, nouvellesFusees, GAIN_FUSEE,
+    instantsFusees, estPeriodeFusee, avancerFusees, nouvellesFusees, GAIN_FUSEE, PLAFOND_FUSEE_JOUR,
 } from '../js/fusees.js';
-import { bots, pointsBot, classement, classementJour } from '../js/classement.js';
+import { bots, pointsBot, classement, classementJour, debutClassement, gainJour } from '../js/classement.js';
+const gainJourDe = (b, d) => gainJour(b, jourIndex(d));
 import { jourIndex } from '../js/jour.js';
 
 const t = (j, h, m, s = 0) => new Date(2026, 9, j, h, m, s).getTime();
@@ -102,7 +103,7 @@ test('bonus du jour remis à zéro le lendemain, total conservé', () => {
     }
 });
 
-test('rattrapage après 3 jours fermé : un gain par instant pour un joueur toujours devant', () => {
+test('rattrapage après 3 jours fermé : chaque jour jusqu\'au plafond pour un joueur toujours devant', () => {
     const debut = new Date(t(24, 17, 50));
     const f1 = avancerFusees(nouvellesFusees(), { profil, total: 0, maintenant: debut });
     const fin = new Date(t(27, 17, 50));
@@ -110,7 +111,11 @@ test('rattrapage après 3 jours fermé : un gain par instant pour un joueur touj
     const n = instantsFusees(debut.getTime(), fin.getTime()).length;
     // 3 × 480 instants, plus 2 périodes si l'heure d'hiver rajoute une heure (nuit du 25 octobre).
     assert.ok(n === 3 * 480 || n === 3 * 480 + 20, `instants : ${n}`);
-    for (const b of bots()) assert.equal(f2.bonus[b.id] - f1.bonus[b.id], n * GAIN_FUSEE);
+    // Le 24 : 19 gains déjà comptés avant 17 h 50, reste jusqu'au plafond ; puis 3 jours au plafond.
+    for (const b of bots()) {
+        assert.equal(f1.bonus[b.id], 19 * GAIN_FUSEE);
+        assert.equal(f2.bonus[b.id] - f1.bonus[b.id], (PLAFOND_FUSEE_JOUR - 19 * GAIN_FUSEE) + 3 * PLAFOND_FUSEE_JOUR);
+    }
 });
 
 test('une semaine d\'absence se rattrape vite', () => {
@@ -167,4 +172,28 @@ test('classementJour : bonus du jour seulement si c\'est aujourd\'hui', () => {
     // Le lendemain, le bonus d'hier ne compte plus dans « Aujourd'hui ».
     const demain = new Date(t(25, 17, 45));
     assert.deepEqual(pts(classementJour(profil, 0, demain, f)), pts(classementJour(profil, 0, demain)));
+});
+
+test('plafond : une fusée ne gagne pas plus de 5 000 points par jour', () => {
+    // Sophie à 0 : tout le monde est devant toute la journée (480 instants = 48 000 points sans plafond).
+    const f = avancerFusees(nouvellesFusees(), { profil, total: 0, maintenant: new Date(t(25, 23, 59)) });
+    for (const b of bots()) {
+        assert.equal(f.bonusJour.parBot[b.id], PLAFOND_FUSEE_JOUR);
+        // 24 octobre (de 17 h 01 à minuit) + 25 octobre : au plus 2 jours de plafond.
+        assert.ok(f.bonus[b.id] <= 2 * PLAFOND_FUSEE_JOUR);
+    }
+    assert.equal(PLAFOND_FUSEE_JOUR, 5000);
+    // Le lendemain, la fusée peut regagner jusqu'au plafond.
+    const g = avancerFusees(f, { profil, total: 0, maintenant: new Date(t(26, 0, 9)) });
+    for (const b of bots()) assert.equal(g.bonusJour.parBot[b.id], 10 * GAIN_FUSEE);
+});
+
+test('les joueurs inventés repartent de la date de remise à zéro du classement', () => {
+    const remis = { ...profil, departClassement: new Date(t(30, 12, 0)).toISOString() };
+    const maintenant = new Date(t(30, 12, 0));
+    for (const b of bots()) {
+        assert.equal(pointsBot(b, debutClassement(remis), maintenant) - b.depart,
+            Math.round(gainJourDe(b, maintenant) * 0.5));
+    }
+    assert.equal(debutClassement(profil), profil.creeLe);
 });

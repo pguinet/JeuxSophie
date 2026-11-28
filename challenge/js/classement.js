@@ -81,6 +81,12 @@ export function pointsBot(bot, creeLe, maintenant) {
     return p + pointsBotJour(bot, maintenant);
 }
 
+// Date à partir de laquelle les joueurs inventés comptent leurs gains : la dernière remise à zéro
+// du classement si elle existe, sinon la création du compte.
+export function debutClassement(profil) {
+    return profil.departClassement ?? profil.creeLe;
+}
+
 // Range les lignes (Sophie devant à égalité) et numérote les rangs.
 function ranger(lignes) {
     lignes.sort((a, b) => b.points - a.points || Number(b.moi) - Number(a.moi));
@@ -96,7 +102,7 @@ function fuseesActives(profil, total, maintenant, pointsTotaux) {
 
 // Points totaux de chaque joueur inventé, bonus des fusées compris.
 function totauxBots(liste, profil, maintenant, f) {
-    return liste.map(b => pointsBot(b, profil.creeLe, maintenant) + (f.bonus[b.id] ?? 0));
+    return liste.map(b => pointsBot(b, debutClassement(profil), maintenant) + (f.bonus[b.id] ?? 0));
 }
 
 // Classement sur les points totaux (avec les bonus des fusées si `fusees` est donné).

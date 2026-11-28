@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     CLE, charger, sauver, nouvelleSauvegarde, enregistrerPartie, validerPseudo, pointsDuJour,
+    POINTS_REMISE, REMISE_CLASSEMENT,
 } from '../js/save.js';
 import { jourIndex } from '../js/jour.js';
 
@@ -111,4 +112,27 @@ test('fusées : absentes de la sauvegarde → état par défaut, abîmées → a
     const s = memoire();
     sauver(ok, s);
     assert.deepEqual(charger(s).fusees, ok.fusees);
+});
+
+test('remise à zéro du classement : une seule fois, 10 000 points, fusées effacées', () => {
+    const maintenant = new Date(2026, 10, 28, 15, 0);
+    const ancien = { v: 1, profil: { pseudo: 'Sophie', look: {}, creeLe: '2026-10-24T10:00:00.000Z' },
+        total: 3200, parties: 40, meilleurs: { quiz: 120 }, jour: { index: jourIndex(maintenant), points: 300 },
+        fusees: { maj: 1, bonus: { 0: 1e6 }, bonusJour: { index: jourIndex(maintenant), parBot: { 0: 28000 } } } };
+    const e = charger(memoire({ [CLE]: JSON.stringify(ancien) }), maintenant);
+    assert.equal(e.total, POINTS_REMISE);
+    assert.equal(POINTS_REMISE, 10000);
+    assert.equal(e.remise, REMISE_CLASSEMENT);
+    assert.deepEqual(e.fusees, { ...nouvelleSauvegarde().fusees, maj: maintenant.getTime() });
+    assert.equal(pointsDuJour(e, maintenant), 0);
+    assert.equal(e.profil.departClassement, maintenant.toISOString());
+    assert.equal(e.profil.creeLe, ancien.profil.creeLe);
+    assert.deepEqual(e.meilleurs, { quiz: 120 });
+    // Déjà remis : on ne recommence pas.
+    const s = memoire();
+    sauver({ ...e, total: 10500 }, s);
+    assert.equal(charger(s, new Date(2026, 10, 29)).total, 10500);
+    // Nouveau compte : rien à remettre.
+    assert.equal(nouvelleSauvegarde().remise, REMISE_CLASSEMENT);
+    assert.equal(charger(memoire({ [CLE]: '{"v":1,"total":50}' }), maintenant).total, 50);
 });
