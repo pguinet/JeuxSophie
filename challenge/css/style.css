@@ -834,3 +834,12 @@ body {
     .accueil-famille .carte-jeu { padding: 10px 14px; }
     .accueil-famille .carte-jeu-emoji { font-size: 36px; }
 }
+
+/* Paramètres */
+.parametres { display: flex; justify-content: center; padding-top: 6vh; }
+.parametres-carte { width: min(480px, 100%); padding: 28px 24px; display: flex; flex-direction: column; gap: 20px; text-align: center; }
+.parametres-titre { margin: 0; font-size: clamp(26px, 4vw, 34px); }
+.parametre-ligne { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.parametre-nom { font-size: clamp(20px, 2.8vw, 26px); font-weight: bold; }
+.bascule { min-width: 130px; }
+.bascule-non { background: #94a3b8; }

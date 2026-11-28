@@ -12,6 +12,7 @@ import { lancerPendu } from './ui-pendu.js';
 import { lancerLettres } from './ui-lettres.js';
 import { afficherCompte } from './ecran-compte.js';
 import { afficherClassement } from './ecran-classement.js';
+import { afficherParametres } from './ecran-parametres.js';
 import { joueursDepasses, phraseDepasses, rangTexte } from './resultat.js';
 import * as audio from './audio.js';
 
@@ -78,6 +79,17 @@ function compte() {
     });
 }
 
+// --- Paramètres ---
+
+function parametres() {
+    arreterMinuteur();
+    afficherParametres(app, {
+        jeux2d: etat.jeux2d,
+        onChanger: (jeux2d) => { audio.sfxClic(); enregistrer({ ...etat, jeux2d }); },
+        onRetour: accueil,
+    });
+}
+
 // --- Accueil ---
 
 const FAMILLES = [
@@ -85,6 +97,7 @@ const FAMILLES = [
     { id: 'grammaire', titre: '✏️ Phrases et grammaire' },
     { id: 'ecoute', titre: '🎧 L\'écoute' },
     { id: 'defis', titre: '🏆 Les défis' },
+    { id: 'jeux2d', titre: '🕹️ Jeux 2D' },
 ];
 
 function boutonMuet() {
@@ -171,13 +184,17 @@ function accueil() {
     const modifier = creer('button', 'btn-rond', '✏️');
     modifier.title = 'Modifier mon avatar';
     modifier.addEventListener('click', () => { audio.sfxClic(); compte(); });
-    outils.append(modifier, boutonMuet());
+    const reglages = creer('button', 'btn-rond', '⚙️');
+    reglages.title = 'Paramètres';
+    reglages.addEventListener('click', () => { audio.sfxClic(); parametres(); });
+    outils.append(modifier, reglages, boutonMuet());
 
     entete.append(avatar, infos, outils);
 
     const titre = creer('h1', 'titre-jeu titre-petit', 'The Biggest Challenge');
     ecran.append(titre, entete, creer('h2', 'accueil-question', 'À quoi on joue ? 🎮'));
     for (const f of FAMILLES) {
+        if (f.id === 'jeux2d' && !etat.jeux2d) continue;
         const jeux = JEUX.filter(j => j.famille === f.id);
         if (jeux.length === 0) continue;
         const section = creer('section', 'accueil-famille');
@@ -320,7 +337,7 @@ function afficherResultat(jeu, res, avants, ancienRecord) {
     document.addEventListener('keydown', filtre, true);
 }
 
-// --- Démarrage (paramètres de test : ?jeu=<id>, ?ecran=compte|accueil|classement|classement-jour,
+// --- Démarrage (paramètres de test : ?jeu=<id>, ?ecran=compte|accueil|parametres|classement|classement-jour,
 // ?maintenant=<date ISO>) ---
 
 function demarrer() {
@@ -331,6 +348,7 @@ function demarrer() {
     if (jeu) { jouer(jeu); return; }
     const ecran = params.get('ecran');
     if (ecran === 'compte') compte();
+    else if (ecran === 'parametres') parametres();
     else if (ecran === 'classement') voirClassement('total');
     else if (ecran === 'classement-jour') voirClassement('jour');
     else accueil();

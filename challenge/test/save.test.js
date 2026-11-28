@@ -136,3 +136,11 @@ test('remise à zéro du classement : une seule fois, 5 000 points, fusées effa
     assert.equal(nouvelleSauvegarde().remise, REMISE_CLASSEMENT);
     assert.equal(charger(memoire({ [CLE]: '{"v":1,"total":50}' }), maintenant).total, 50);
 });
+
+test('jeux2d : faux par défaut, vrai seulement si sauvé à true', () => {
+    const lire = d => charger(memoire({ [CLE]: JSON.stringify({ v: 1, remise: REMISE_CLASSEMENT, ...d }) })).jeux2d;
+    assert.equal(nouvelleSauvegarde().jeux2d, false);
+    assert.equal(lire({ jeux2d: true }), true);
+    assert.equal(lire({ jeux2d: 'oui' }), false);
+    assert.equal(lire({}), false);
+});
