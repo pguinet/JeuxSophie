@@ -843,3 +843,21 @@ body {
 .parametre-nom { font-size: clamp(20px, 2.8vw, 26px); font-weight: bold; }
 .bascule { min-width: 130px; }
 .bascule-non { background: #94a3b8; }
+
+/* --- Jeu de plateforme « Le parcours » --- */
+.plateforme { max-width: 1100px; }
+.plateforme-zone { position: relative; width: 100%; border-radius: 16px; overflow: hidden;
+    box-shadow: 0 6px 0 rgba(0, 0, 0, .12); }
+.plateforme-canvas { display: block; width: 100%; }
+.plateforme-aide { text-align: center; color: #475569; font-weight: bold; margin-top: 10px; }
+.plateforme-question { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: min(560px, 92%); max-height: 96%; overflow: auto; padding: 16px; text-align: center; }
+.plateforme-question[hidden], .plateforme-bandeau[hidden] { display: none; }
+.plateforme-question-titre { font-size: 22px; font-weight: bold; color: #b91c1c; margin-bottom: 6px; }
+.plateforme-question .consigne { font-size: 22px; margin: 6px 0 10px; }
+.plateforme-question .visuel-svg svg { width: 120px; height: 120px; }
+.plateforme-bandeau { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%);
+    background: #fff; padding: 18px 28px; border-radius: 16px; font-size: 26px; font-weight: bold;
+    box-shadow: 0 6px 0 rgba(0, 0, 0, .15); }
+.plateforme-bandeau.bon { color: #15803d; }
+.plateforme-bandeau.faux { color: #b91c1c; }

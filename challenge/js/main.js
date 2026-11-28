@@ -10,6 +10,7 @@ import { lancerPhrases } from './ui-phrases.js';
 import { lancerRelier } from './ui-relier.js';
 import { lancerPendu } from './ui-pendu.js';
 import { lancerLettres } from './ui-lettres.js';
+import { lancerPlateforme } from './ui-plateforme.js';
 import { afficherCompte } from './ecran-compte.js';
 import { afficherClassement } from './ecran-classement.js';
 import { afficherParametres } from './ecran-parametres.js';
@@ -230,7 +231,8 @@ function jouer(jeu) {
         afficherResultat(jeu, { ...res, total: questions.length }, avant, ancienRecord);
     };
     const opts = { onFin: fin, onQuitter: accueil };
-    if (jeu.type === 'phrases') lancerPhrases(app, questions, opts);
+    if (jeu.type === 'plateforme') lancerPlateforme(app, jeu, questions, { ...opts, look: etat.profil.look });
+    else if (jeu.type === 'phrases') lancerPhrases(app, questions, opts);
     else if (jeu.type === 'relier') lancerRelier(app, jeu, questions, opts);
     else if (jeu.type === 'pendu') lancerPendu(app, jeu, questions, opts);
     else if (jeu.type === 'lettres') lancerLettres(app, jeu, questions, opts);
@@ -249,6 +251,7 @@ function bravo(res) {
 // Ligne du score : dépend du jeu (concours sur le nombre de questions, survie, sinon x sur y).
 function texteBonnes(jeu, res) {
     if (jeu.id === 'concours') return `🏆 ${res.bonnes} / ${res.total ?? res.repondues}`;
+    if (jeu.id === 'parcours') return `👾 ${res.bonnes} monstre${res.bonnes > 1 ? 's' : ''} battu${res.bonnes > 1 ? 's' : ''}`;
     if (jeu.id === 'survie') {
         return `❤️ ${res.bonnes} bonne${res.bonnes > 1 ? 's' : ''} réponse${res.bonnes > 1 ? 's' : ''} !`;
     }
