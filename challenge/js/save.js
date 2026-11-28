@@ -5,10 +5,10 @@ import { nouvellesFusees, fuseesValides } from './fusees.js';
 
 export const CLE = 'biggest_save';
 export const PSEUDO_MAX = 16;
-// Remise à zéro des classements (demande de Sophie, 2026-11-28 : les fusées étaient à un million).
+// Remise à zéro des classements (demandes de Sophie, 2026-11-28 : les fusées étaient à un million ; 2ᵉ remise à 5 000 points).
 // Augmenter REMISE_CLASSEMENT pour en refaire une ; elle est appliquée une seule fois au chargement.
-export const REMISE_CLASSEMENT = 1;
-export const POINTS_REMISE = 10000;
+export const REMISE_CLASSEMENT = 2;
+export const POINTS_REMISE = 5000;
 
 export function nouvelleSauvegarde() {
     return { v: 1, profil: null, total: 0, meilleurs: {}, parties: 0, muet: false, jour: { index: 0, points: 0 },
