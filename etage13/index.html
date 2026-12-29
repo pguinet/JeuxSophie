@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Le Treizième Étage</title>
+    <script type="importmap">{ "imports": { "three": "/vendor/three@0.170.0/three.module.js" } }</script>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <canvas id="scene"></canvas>
+    <div id="fentes" hidden></div>
+    <div id="voile"></div>
+    <div id="grain"></div>
+    <div id="hud"><span id="but"></span><span id="badge"></span></div>
+    <div id="viseur"></div>
+    <div id="invite" hidden></div>
+    <div id="jauge" hidden><div id="jauge-plein"></div></div>
+    <div id="message"></div>
+    <div id="tactile"><button id="btn-lampe">🔦</button><button id="btn-action" hidden>✋</button></div>
+    <div id="dialogue" hidden><p id="replique"></p><small>E ou clic pour continuer</small></div>
+    <div id="noir" class="ecran" hidden><h2 id="titre-chapitre"></h2><p id="recit"></p><small>E ou clic pour continuer</small></div>
+    <div id="question" class="ecran" hidden><h1 id="question-texte"></h1><div id="choix"></div></div>
+
+    <div id="menu" class="ecran">
+        <h1>Le Treizième Étage</h1>
+        <label>Prénom sur ton badge : <input id="prenom" maxlength="12" autocomplete="off"></label>
+        <div id="chapitres"></div>
+        <p class="aide">Marcher : flèches ou Z Q S D · Regarder : souris · Courir : Maj<br>Agir (objet jaune) : E ou clic · Lampe torche : F · Pause : Échap</p>
+        <p class="aide">🎧 Avec un casque, pas trop fort. Il y a de gros sursauts !</p>
+        <a href="../">Retour aux jeux</a>
+    </div>
+    <div id="pause" class="ecran" hidden><h1>Pause</h1><p class="aide">Tout va bien, ce n’est qu’un jeu. Respire !</p><button id="reprendre">Continuer</button><a href="./">Menu des chapitres</a></div>
+    <div id="entracte" class="ecran" hidden><h1>Chapitre terminé</h1><p class="aide">Ta partie est sauvegardée. Tu peux faire une pause.</p><button id="suite">Chapitre suivant</button><a href="./">Menu des chapitres</a></div>
+    <div id="fin" class="ecran" hidden><h1>Fin</h1><p class="aide">« Les gens ne disparaissent que quand on les oublie. »</p><a href="./">Menu des chapitres</a><a href="../">Retour aux jeux</a></div>
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>
