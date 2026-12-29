@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Dessine-moi un ami</title>
+    <script type="importmap">{ "imports": { "three": "/vendor/three@0.170.0/three.module.js" } }</script>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <canvas id="scene"></canvas>
+    <div id="voile"></div>
+    <div id="hud"><span id="compteur">📄 0 / 5</span><button id="btn-lampe">🔦 Lampe</button></div>
+    <div id="cache">Tu es cachée</div>
+    <div id="message"></div>
+
+    <div id="page" class="ecran" hidden><div class="papier"><h2 id="page-titre"></h2><p id="page-texte"></p><small>Clique pour continuer</small></div></div>
+    <canvas id="peur" hidden></canvas>
+    <div id="noir" class="ecran" hidden><canvas id="duo" width="900" height="500" hidden></canvas><p id="recit"></p><small>Clique pour continuer</small></div>
+
+    <div id="menu" class="ecran">
+        <h1>Dessine-moi un ami</h1>
+        <p class="aide">Marcher : flèches ou Z Q S D &nbsp;·&nbsp; Regarder : souris<br>Courir : Maj (il t’entend mieux !) &nbsp;·&nbsp; Lampe : F ou Espace<br>Pause : Échap</p>
+        <p class="aide tactile">Pouce gauche : marcher · Pouce droit : regarder</p>
+        <p class="aide">🎧 Encore mieux avec un casque, pas trop fort. Il y a des sursauts !</p>
+        <button id="commencer">Entrer dans la maison</button>
+        <a href="../">Retour aux jeux</a>
+    </div>
+    <div id="pause" class="ecran" hidden><h1>Pause</h1><p class="aide">Tout va bien, ce n’est qu’un jeu. Respire !</p><button id="reprendre">Continuer</button><a href="../">Retour aux jeux</a></div>
+    <div id="fin" class="ecran" hidden><h1>Fin… ?</h1><button id="rejouer">Rejouer</button><a href="../">Retour aux jeux</a></div>
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>
