@@ -1,124 +1,11 @@
-// Construit le décor d'un chapitre à partir de son plan.
+// Construit un chapitre : décor, meubles, personnages, lumières.
 import * as THREE from 'three';
-import { TAILLE as T, DIRS } from './carte.js';
+import { DIRS, TAILLE as T } from './carte.js';
+import { mat, toile, boiteRonde, fusionner } from './matieres.js';
+import { Decor, H } from './decor.js';
+import { Mobilier, ORIENTES } from './mobilier.js';
+import { creerCollegue } from './gens.js';
 
-const H = 2.7;
-export function toile(w, h, peindre) {
-    const cv = document.createElement('canvas');
-    cv.width = w; cv.height = h;
-    peindre(cv.getContext('2d'), w, h);
-    const t = new THREE.CanvasTexture(cv);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 4;
-    return t;
-}
-function salir(c, w, h, n) {
-    for (let i = 0; i < n; i++) {
-        const x = Math.random() * w, y = Math.random() * h, r = 10 + Math.random() * w * 0.18;
-        const g = c.createRadialGradient(x, y, 0, x, y, r);
-        g.addColorStop(0, `rgba(12,9,6,${Math.random() * 0.2})`); g.addColorStop(1, 'rgba(12,9,6,0)');
-        c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r);
-    }
-}
-// Lambert : bien moins coûteux que les matières physiques, pour un rendu proche dans le noir.
-const matiere = ({ roughness: _r, metalness: _m, ...o }) => new THREE.MeshLambertMaterial(o);
-const mat = (color, plus = {}) => matiere({ color, ...plus });
-
-/** Réunit des maillages en un seul par couleur : beaucoup moins d'appels de dessin. */
-export function fusionner(maillages) {
-    const lots = new Map();
-    for (const o of maillages) {
-        const cle = o.material.map || o.material.transparent || o.material.emissive.getHex() ? o.material.uuid : o.material.color.getHex();
-        if (!lots.has(cle)) lots.set(cle, []);
-        lots.get(cle).push(o);
-    }
-    return [...lots.values()].map((lot) => {
-        const pos = [], nor = [], uv = [], index = [];
-        for (const o of lot) {
-            const geo = o.geometry.clone().applyMatrix4(o.matrixWorld), base = pos.length / 3;
-            for (const [nom, sortie] of [['position', pos], ['normal', nor], ['uv', uv]]) for (const v of geo.attributes[nom].array) sortie.push(v);
-            for (const i of geo.index.array) index.push(base + i);
-            geo.dispose();
-        }
-        const geo = new THREE.BufferGeometry();
-        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-        geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-        geo.setIndex(index);
-        const o = new THREE.Mesh(geo, lot[0].material);
-        o.castShadow = lot[0].castShadow; o.receiveShadow = lot[0].receiveShadow;
-        return o;
-    });
-}
-/** Fusionne les maillages directement contenus dans un groupe (ses sous-groupes restent mobiles). */
-function compacter(groupe) {
-    const enfants = groupe.children.filter((o) => o.isMesh);
-    for (const o of enfants) { o.updateMatrix(); o.matrixWorld.copy(o.matrix); }
-    groupe.remove(...enfants);
-    groupe.add(...fusionner(enfants));
-    for (const o of enfants) o.geometry.dispose();
-}
-
-/** Un homme trop grand, en costume, sans visage. */
-export function creerRemplacant() {
-    const g = new THREE.Group(), costume = mat('#15151b'), peau = mat('#d8d0c4', { roughness: 0.45 });
-    const piece = (geo, m, x, y, z, parent = g) => {
-        const p = new THREE.Mesh(geo, m);
-        p.position.set(x, y, z); p.castShadow = true; parent.add(p);
-        return p;
-    };
-    piece(new THREE.CapsuleGeometry(0.21, 0.6, 4, 12).scale(1, 1, 0.65), costume, 0, 1.45, 0);
-    piece(new THREE.BoxGeometry(0.13, 0.36, 0.02), peau, 0, 1.68, 0.135);
-    piece(new THREE.BoxGeometry(0.05, 0.4, 0.025), mat('#5c1016'), 0, 1.62, 0.145);
-    piece(new THREE.CylinderGeometry(0.055, 0.06, 0.22, 10), peau, 0, 2.0, 0);
-    const tete = new THREE.Group(); tete.position.set(0, 2.18, 0); g.add(tete);
-    const lisse = new THREE.Group(); tete.add(lisse); // tête sans visage, remplacée quand il crie
-    piece(new THREE.SphereGeometry(0.16, 24, 18).scale(0.88, 1.25, 0.95), peau, 0, 0, 0, lisse);
-    const creux = mat('#a89e92', { roughness: 0.7 });
-    for (const x of [-0.055, 0.055]) piece(new THREE.SphereGeometry(0.035, 12, 8).scale(1, 0.8, 0.3), creux, x, 0.03, 0.138, lisse);
-    const membre = (x, y, long, r) => {
-        const pivot = new THREE.Group(); pivot.position.set(x, y, 0); g.add(pivot);
-        piece(new THREE.CapsuleGeometry(r, long, 4, 8), costume, 0, -long / 2, 0, pivot);
-        return pivot;
-    };
-    const bras = [membre(-0.27, 1.8, 0.95, 0.055), membre(0.27, 1.8, 0.95, 0.055)];
-    for (const b of bras) for (let i = -1; i <= 1; i++) piece(new THREE.CapsuleGeometry(0.013, 0.24, 3, 6), peau, i * 0.03, -1.12, 0, b);
-    const jambes = [membre(-0.11, 1.05, 0.95, 0.075), membre(0.11, 1.05, 0.95, 0.075)];
-    for (const p of [g, lisse, ...bras, ...jambes]) compacter(p);
-    g.userData = { tete, lisse, bras, jambes };
-    return g;
-}
-
-/** Un collègue (visage tourné vers +z). `userData.visage` se cache quand on l'a oublié. */
-export function creerCollegue({ habit, cheveux, peau, longs, sansVisage }) {
-    const g = new THREE.Group(), tissu = mat(habit), chair = mat(peau, { roughness: 0.6 }), poil = mat(cheveux), sombre = mat('#1b1b22');
-    const piece = (geo, m, x, y, z, parent = g) => {
-        const p = new THREE.Mesh(geo, m);
-        p.position.set(x, y, z); p.castShadow = true; parent.add(p);
-        return p;
-    };
-    piece(new THREE.CapsuleGeometry(0.2, 0.36, 4, 12).scale(1, 1, 0.7), tissu, 0, 1.13, 0);
-    piece(new THREE.CylinderGeometry(0.05, 0.055, 0.12, 10), chair, 0, 1.43, 0);
-    for (const x of [-0.095, 0.095]) { piece(new THREE.CapsuleGeometry(0.075, 0.68, 4, 8), sombre, x, 0.44, 0); piece(new THREE.BoxGeometry(0.12, 0.07, 0.25), sombre, x, 0.035, 0.04); }
-    for (const x of [-0.25, 0.25]) { piece(new THREE.CapsuleGeometry(0.05, 0.42, 4, 8), tissu, x, 1.08, 0).rotation.z = Math.sign(x) * 0.1; piece(new THREE.SphereGeometry(0.05, 10, 8), chair, x * 1.12, 0.79, 0); }
-    piece(new THREE.BoxGeometry(0.09, 0.06, 0.01), mat('#efeada'), 0.09, 1.2, 0.145);
-    const tete = new THREE.Group(); tete.position.y = 1.6; g.add(tete);
-    piece(new THREE.SphereGeometry(0.135, 24, 18).scale(0.92, 1.15, 0.95), chair, 0, 0, 0, tete);
-    piece(new THREE.SphereGeometry(0.148, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.5).scale(0.95, 1.1, 1), poil, 0, 0.03, -0.015, tete).rotation.x = -0.35;
-    if (longs) piece(new THREE.CapsuleGeometry(0.12, 0.2, 4, 12).scale(1, 1, 0.5), poil, 0, -0.08, -0.085, tete);
-    const visage = new THREE.Group(); tete.add(visage);
-    for (const x of [-0.048, 0.048]) {
-        piece(new THREE.SphereGeometry(0.02, 12, 8).scale(1, 0.8, 0.5), mat('#f4f1ea'), x, 0.015, 0.119, visage);
-        piece(new THREE.SphereGeometry(0.01, 8, 6), mat('#1a120e'), x, 0.015, 0.128, visage);
-        piece(new THREE.BoxGeometry(0.042, 0.008, 0.01), poil, x, 0.05, 0.12, visage);
-    }
-    piece(new THREE.ConeGeometry(0.014, 0.045, 8), chair, 0, -0.02, 0.134, visage);
-    piece(new THREE.BoxGeometry(0.05, 0.009, 0.01), mat('#8a4a45'), 0, -0.07, 0.116, visage);
-    visage.visible = !sansVisage;
-    for (const p of [g, tete, visage]) compacter(p);
-    g.userData = { tete, visage };
-    return g;
-}
 export const CAP_MODELE = { S: 0, E: Math.PI / 2, N: Math.PI, O: -Math.PI / 2 };
 
 export class Monde {
@@ -128,16 +15,16 @@ export class Monde {
         this.carte = carte; this.chapitre = chapitre;
         this.objets = new Map(); // « c,l » -> objet 3D, pour la surbrillance
         this.surlignes = [];
-        this.murs(chapitre.theme);
-        this.meubles();
-        this.lampes = chapitre.lumieres.map(([c, l]) => {
-            const tube = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.05, 0.25), matiere({ color: '#333', emissive: chapitre.couleur }));
-            tube.position.set(c * T, H - 0.04, l * T);
-            this.groupe.add(tube);
-            return { x: c * T, z: l * T, tube, active: !chapitre.eteint };
-        });
-        // Quatre vraies lumières seulement, prêtées aux lampes les plus proches.
-        this.sources = Array.from({ length: 4 }, () => new THREE.PointLight(chapitre.couleur, 0, 9, 1.4));
+        const morceaux = []; // tout ce qui ne bouge jamais, fusionné à la fin
+        this.decor = new Decor(chapitre, carte, morceaux);
+        this.meubles(morceaux);
+        this.decor.accrocher(chapitre.deco);
+        this.lampes = chapitre.lumieres.map(([c, l]) => ({ x: c * T, z: l * T, ...this.decor.lampe(this.groupe, c * T, l * T, chapitre.couleur), active: !chapitre.eteint }));
+        const fixes = fusionner(morceaux);
+        this.groupe.add(...fixes, this.preparerProfondeur(fixes));
+        this.scene = scene;
+        // Trois vraies lumières seulement, prêtées aux lampes les plus proches.
+        this.sources = Array.from({ length: 3 }, () => new THREE.PointLight(chapitre.couleur, 0, 9, 1.4));
         this.groupe.add(...this.sources);
         this.lueur = new THREE.PointLight('#ffc400', 0, 3.2);
         this.groupe.add(this.lueur);
@@ -155,44 +42,27 @@ export class Monde {
         this.brillants = new Map();
         for (const [id, couleur] of Object.entries(chapitre.ramassables ?? {})) {
             const [c, l] = chapitre.objets[id];
-            const o = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.14, 0.05), mat(couleur, { emissive: couleur, emissiveIntensity: 0.9 }));
+            const o = new THREE.Mesh(boiteRonde(0.34, 0.14, 0.05, 0.02), mat(couleur, 0.25, { emissive: couleur, emissiveIntensity: 0.75, metalness: 0.4 }));
             o.position.set(c * T, 1, l * T);
             this.groupe.add(o);
             this.brillants.set(id, o);
         }
     }
 
-    murs(t) {
-        const { largeur: L, hauteur: N } = this.carte;
-        const texMur = toile(256, 432, (c, w, h) => {
-            c.fillStyle = t.mur; c.fillRect(0, 0, w, h);
-            c.fillStyle = 'rgba(0,0,0,.08)';
-            if (t.carreaux) { for (let y = 0; y < h; y += 32) c.fillRect(0, y, w, 2); for (let x = 0; x < w; x += 64) c.fillRect(x, 0, 2, h); }
-            else for (let x = 0; x < w; x += 64) c.fillRect(x, 0, 30, h);
-            c.fillStyle = t.bas; c.fillRect(0, h * 0.7, w, h);
-            c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(0, h * 0.7, w, 4); c.fillRect(0, h * 0.95, w, h);
-            salir(c, w, h, 22);
-        });
-        const texSol = toile(256, 256, (c, w, h) => {
-            c.fillStyle = t.sol; c.fillRect(0, 0, w, h);
-            c.fillStyle = 'rgba(0,0,0,.35)';
-            if (t.dalle) { c.fillRect(0, 0, w, 3); c.fillRect(0, 0, 3, h); c.fillRect(0, 128, w, 2); c.fillRect(128, 0, 2, h); }
-            else for (let i = 0; i < 6; i++) { c.fillRect(0, i * 43, w, 2); c.fillRect((i * 97) % w, i * 43, 2, 43); }
-            salir(c, w, h, 14);
-        });
-        texSol.wrapS = texSol.wrapT = THREE.RepeatWrapping; texSol.repeat.set(L, N);
-        const murs = new THREE.InstancedMesh(new THREE.BoxGeometry(T, H, T), matiere({ map: texMur, roughness: 0.9 }), L * N);
-        const m = new THREE.Matrix4();
-        let n = 0;
-        for (const { c, l, s } of this.carte.cases()) if ('#edDM'.includes(s)) murs.setMatrixAt(n++, m.makeTranslation(c * T, H / 2, l * T));
-        murs.count = n; murs.castShadow = murs.receiveShadow = true; murs.frustumCulled = false;
-        const geo = new THREE.PlaneGeometry(L * T, N * T);
-        const sol = new THREE.Mesh(geo, matiere({ map: texSol, roughness: 0.6 }));
-        const plafond = new THREE.Mesh(geo, mat('#77756e'));
-        sol.rotation.x = -Math.PI / 2; sol.receiveShadow = true;
-        plafond.rotation.x = Math.PI / 2; plafond.position.y = H;
-        for (const p of [sol, plafond]) { p.position.x = (L - 1) * T / 2; p.position.z = (N - 1) * T / 2; }
-        this.groupe.add(murs, sol, plafond);
+    /** Dessine d'abord la seule profondeur du décor : ce qui est caché n'est ensuite jamais éclairé (gros gain). */
+    preparerProfondeur(fixes) {
+        const pos = [], index = [];
+        for (const { geometry: g, material: m } of fixes) {
+            if (m.transparent || m.alphaTest) continue;
+            const base = pos.length / 3;
+            for (const v of g.attributes.position.array) pos.push(v);
+            for (const i of g.index.array) index.push(base + i);
+        }
+        const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        geo.setIndex(index);
+        const o = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }));
+        o.renderOrder = -1;
+        return o;
     }
 
     /** Panneau (porte, texte…) collé sur la face visible d'une case-mur. */
@@ -213,7 +83,7 @@ export class Monde {
             x.fillText(texte, 256, 140);
             for (let i = 0; i < 14; i++) x.fillRect(60 + Math.random() * 390, 128, 2 + Math.random() * 3, 20 + Math.random() * 90);
         });
-        this.facade(c + dc, l + dl, 1.55, 0.78, 1.6, matiere({ map: tex, transparent: true }), dir);
+        this.facade(c + dc, l + dl, 1.55, 0.78, 1.6, mat('#fff', 0.9, { map: tex, transparent: true }), dir);
     }
 
     /** Portrait d'employé au visage gratté. */
@@ -228,7 +98,7 @@ export class Monde {
             for (let i = 0; i < 34; i++) { x.beginPath(); x.moveTo(38 + Math.random() * 52, 36 + Math.random() * 60); x.lineTo(38 + Math.random() * 52, 36 + Math.random() * 60); x.stroke(); }
             x.fillStyle = '#c9b06a'; x.fillRect(34, 136, 60, 14);
         });
-        this.facade(c + dc, l + dl, 0.56, 0.7, 1.6, matiere({ map: tex, roughness: 0.6 }), dir);
+        this.facade(c + dc, l + dl, 0.56, 0.7, 1.6, mat('#fff', 0.35, { map: tex }), dir);
     }
     poussiere() {
         const n = 700, p = new Float32Array(n * 3);
@@ -254,84 +124,72 @@ export class Monde {
             objet.traverse((o) => {
                 if (!o.isMesh) return;
                 const origine = o.material, m = origine.clone();
-                m.color.lerp(jaune, perso ? 0 : 0.6); m.emissive.copy(jaune);
+                m.color.lerp(jaune, perso ? 0 : 0.35); m.emissive.copy(jaune);
                 if (pose) { m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = -2; }
                 o.material = m;
-                this.surlignes.push({ o, origine, force: perso ? 0.12 : 1 });
+                this.surlignes.push({ o, origine, force: perso ? 0.05 : 0.6 });
             });
         }
         this.lueur.intensity = 0;
-        if (cases.length) { this.lueur.position.set(cases[0][0] * T, 1.9, cases[0][1] * T); this.lueur.intensity = 1.5; }
+        if (cases.length) { this.lueur.position.set(cases[0][0] * T, 1.9, cases[0][1] * T); this.lueur.intensity = this.empruntes.length ? 1.5 : 0.5; }
     }
 
-    meubles() {
-        const bois = mat('#5a3f2b'), clair = mat('#b8b5a8'), noir = mat('#15151a', { roughness: 0.4 }), tissu = mat('#4d3038'), metal = mat('#7c8488', { metalness: 0.4, roughness: 0.5 }), vert = mat('#2f5a34');
-        const eclaire = mat('#0b1a22', { emissive: '#7fc4e8', emissiveIntensity: 0.55 });
-        this.ecranTele = mat('#0a0a0c', { emissive: '#a9c6e8', emissiveIntensity: 0 });
-        let g;
-        const b = (w, h, d, x, y, z, m) => {
-            const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-            o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o);
-            return o;
-        };
-        const table = (m) => { b(1.45, 0.06, 0.9, 0, 0.74, 0, m); for (const x of [-0.65, 0.65]) b(0.06, 0.74, 0.8, x, 0.37, 0, noir); };
-        const modeles = {
-            b: () => { table(bois); b(0.6, 0.4, 0.04, -0.1, 1.05, -0.15, noir); b(0.54, 0.34, 0.01, -0.1, 1.05, -0.125, eclaire); b(0.5, 0.02, 0.17, -0.1, 0.78, 0.15, clair); b(0.2, 0.08, 0.2, 0.5, 0.81, 0, noir); },
-            k: () => { b(1.3, 0.9, 1, 0, 0.45, -0.2, bois); b(0.4, 0.5, 0.4, -0.2, 1.15, -0.2, noir); for (const x of [0.2, 0.4]) b(0.1, 0.12, 0.1, x, 0.96, 0, clair); },
-            f: () => { b(0.4, 1, 0.4, 0, 0.5, -0.4, clair); b(0.3, 0.4, 0.3, 0, 1.2, -0.4, eclaire); },
-            a: () => { b(1.1, 1.5, 0.8, 0, 0.75, 0, metal); for (let i = 0; i < 4; i++) { b(1, 0.33, 0.02, 0, 0.2 + i * 0.37, 0.41, clair); b(0.2, 0.03, 0.04, 0, 0.25 + i * 0.37, 0.43, noir); } },
-            c: () => { b(1.1, 0.95, 0.9, 0, 0.48, 0, clair); b(1.05, 0.12, 0.85, 0, 1.03, 0, noir); b(0.3, 0.02, 0.25, -0.3, 1.1, 0.2, eclaire); },
-            t: () => table(clair),
-            p: () => { b(0.45, 0.5, 0.45, 0, 0.25, 0, bois); for (let i = 0; i < 7; i++) b(0.09, 0.95, 0.02, Math.sin(i) * 0.16, 0.92, Math.cos(i) * 0.16, vert).rotation.set(Math.cos(i) * 0.4, i, -Math.sin(i) * 0.4); },
-            l: () => { b(1.4, 0.35, 1.55, 0, 0.2, 0, bois); b(1.35, 0.2, 1.5, 0, 0.45, 0, tissu); b(0.8, 0.13, 0.4, 0, 0.6, -0.5, clair); },
-            w: () => { b(1.3, 2.1, 1.1, 0, 1.05, 0, bois); for (const [x, z, w, d] of [[0, 0.56, 0.02, 0.02], [0, -0.56, 0.02, 0.02], [0.66, 0, 0.02, 0.02], [-0.66, 0, 0.02, 0.02]]) b(w, 1.9, d, x, 1.05, z, noir); },
-            m: () => { b(0.9, 0.15, 0.6, 0, 0.85, -0.4, clair); b(0.2, 0.8, 0.2, 0, 0.4, -0.5, clair); b(0.7, 0.9, 0.03, 0, 1.6, -0.77, mat('#8fa3ad', { metalness: 0.9, roughness: 0.12 })); },
-            v: () => { b(0.45, 0.42, 0.6, 0, 0.21, -0.2, clair); b(0.5, 0.75, 0.2, 0, 0.55, -0.6, clair); },
-            y: () => { b(1, 1.9, 0.9, 0, 0.95, -0.2, clair); b(0.04, 0.5, 0.05, 0.38, 1.2, 0.28, noir); },
-            i: () => { b(T, 0.88, 1.1, 0, 0.44, -0.2, bois); b(0.65, 0.35, 0.4, 0, 1.06, -0.3, noir); b(0.4, 0.24, 0.01, -0.08, 1.06, -0.09, eclaire); },
-            n: () => { b(1.3, 0.5, 0.5, 0, 0.25, -0.4, bois); b(1.2, 0.7, 0.06, 0, 0.9, -0.4, noir); b(1.1, 0.6, 0.01, 0, 0.9, -0.365, this.ecranTele); },
-            s: () => { b(T, 0.45, 0.9, 0, 0.23, 0, tissu); b(T, 0.5, 0.22, 0, 0.65, 0.42, tissu); },
-            q: () => { b(0.7, 0.6, 0.7, -0.2, 0.3, 0, bois).rotation.y = 0.3; b(0.5, 0.4, 0.5, 0, 0.8, 0, clair).rotation.y = -0.3; },
-            x: () => { b(0.8, 1, 0.12, 0, 1.4, -0.7, metal); for (let i = 0; i < 5; i++) b(0.07, 0.14, 0.05, -0.24 + i * 0.12, 1.45, -0.62, noir); },
-            g: () => { b(T, 1.05, 1, 0, 0.52, 0, bois); b(T, 1, 0.03, 0, 1.55, 0.3, mat('#9fb8b0', { transparent: true, opacity: 0.3, roughness: 0.1 })); },
-            z: () => { for (let i = 0; i < 2; i++) for (let j = 0; j < 4; j++) { b(0.68, 0.48, 1, -0.35 + i * 0.7, 0.26 + j * 0.5, 0, metal); b(0.05, 0.1, 0.03, -0.12 + i * 0.7, 0.26 + j * 0.5, 0.51, noir); } },
-            j: () => { b(0.9, 1.7, 0.6, 0, 0.85, 0, metal); b(0.3, 0.12, 0.02, 0, 1.4, -0.31, eclaire); b(0.3, 0.12, 0.02, 0, 1.4, 0.31, eclaire); },
-            o: () => { b(0.75, H, 0.75, 0, H / 2, 0, clair); },
-            r: () => { b(1.5, 0.07, 0.5, 0, 0.45, 0, bois); for (const x of [-0.6, 0.6]) b(0.07, 0.45, 0.4, x, 0.22, 0, noir); },
-            T: () => { b(T, 0.05, T, 0, 0.03, 0, noir); for (const z of [-0.4, 0.4]) b(T, 0.1, 0.08, 0, 0.1, z, metal); },
-        };
-        const morceaux = [];
+    meubles(morceaux) {
+        const m = this.mobilier = new Mobilier(this.chapitre.theme);
         for (const { c, l, s } of this.carte.cases()) {
-            if (s in modeles) {
-                g = new THREE.Group(); g.position.set(c * T, 0, l * T);
-                modeles[s](); g.updateMatrixWorld(true);
+            if (`_${s}` in m) {
+                const g = new THREE.Group();
+                g.position.set(c * T, 0, l * T);
+                if (ORIENTES.includes(s)) {
+                    const dir = ['S', 'N', 'E', 'O'].find((d) => this.carte.libre(c + DIRS[d][0], l + DIRS[d][1]));
+                    if (dir) g.rotation.y = CAP_MODELE[dir];
+                }
+                m.monter(s, g); g.updateMatrixWorld(true);
                 morceaux.push(...g.children);
                 this.objets.set(`${c},${l}`, g);
-            } else if ('edDM'.includes(s)) {
-                const p = toile(128, 224, (x, w, h) => {
-                    x.fillStyle = { e: '#7d858a', d: '#4d2f1f', D: '#2c1712', M: '#3d6b62' }[s]; x.fillRect(0, 0, w, h);
-                    x.strokeStyle = '#111'; x.lineWidth = 4; x.strokeRect(2, 2, w - 4, h - 4);
-                    if (s === 'e' || s === 'M') { x.fillStyle = '#111'; x.fillRect(62, 0, 4, h); } else { x.fillStyle = '#c9a34a'; x.fillRect(104, 112, 12, 12); }
-                    if (s === 'M') { x.fillStyle = '#ffe9a8'; x.fillRect(14, 30, 38, 70); x.fillRect(76, 30, 38, 70); }
-                    if (s === 'D') { x.fillStyle = '#c9a34a'; x.font = 'bold 15px serif'; x.textAlign = 'center'; x.fillText('DIRECTION', 64, 60); }
-                });
-                this.objets.set(`${c},${l}`, this.facade(c, l, 1.25, 2.2, 1.1, matiere({ map: p, roughness: 0.5 })));
-            }
+            } else if ('edDM'.includes(s)) this.objets.set(`${c},${l}`, this.porte(c, l, s));
         }
-        this.groupe.add(...fusionner(morceaux));
+    }
+    /** Porte d'ascenseur (e), d'appartement (d), du patron (D) ou du métro (M), avec son encadrement. */
+    porte(c, l, s) {
+        const h = 2.2, metal = s === 'e' || s === 'M';
+        const p = toile(384, 640, (x, w, k) => {
+            const g = x.createLinearGradient(0, 0, w, 0), [a, b] = { e: ['#8b959a', '#5f696e'], d: ['#5d3a26', '#4a2d1d'], D: ['#3a1d16', '#2a1410'], M: ['#4a7f75', '#335c54'] }[s];
+            g.addColorStop(0, a); g.addColorStop(0.5, b); g.addColorStop(1, a); x.fillStyle = g; x.fillRect(0, 0, w, k);
+            for (let i = 0; i < 700; i++) { x.fillStyle = `rgba(${i % 2 ? '0,0,0' : '255,255,255'},${Math.random() * (metal ? 0.05 : 0.09)})`; x.fillRect(Math.random() * w, metal ? Math.random() * k : 0, metal ? 60 : 1 + Math.random() * 2, metal ? 1 : k); }
+            if (metal) { x.fillStyle = '#0b0c0e'; x.fillRect(w / 2 - 4, 0, 8, k); }
+            else for (const [y, t] of [[50, 230], [330, 260]]) for (const z of [40, 210]) {
+                x.fillStyle = 'rgba(0,0,0,.35)'; x.fillRect(z, y, 134, t); x.fillStyle = 'rgba(255,220,180,.10)'; x.fillRect(z + 7, y + 9, 127, t - 9); x.fillStyle = b; x.fillRect(z + 9, y + 11, 116, t - 20);
+            }
+            if (s === 'M') for (const z of [40, 216]) { x.fillStyle = '#1a1a1a'; x.fillRect(z - 5, 75, 138, 220); const v = x.createLinearGradient(0, 80, 0, 290); v.addColorStop(0, '#fff0b8'); v.addColorStop(1, '#c9a860'); x.fillStyle = v; x.fillRect(z, 80, 128, 210); }
+            if (s === 'D') { x.fillStyle = '#c9a34a'; x.fillRect(110, 290, 164, 34); x.fillStyle = '#2a1410'; x.font = 'bold 25px serif'; x.textAlign = 'center'; x.fillText('DIRECTION', 192, 316); }
+        });
+        const g = new THREE.Group(), cadre = mat(metal ? '#3b4348' : '#2f1c12', 0.4);
+        const o = this.facade(c, l, 1.25, h, h / 2, mat('#fff', metal ? 0.35 : 0.5, { map: p }));
+        g.position.copy(o.position).setY(0); g.rotation.copy(o.rotation); o.position.set(0, h / 2, 0.01); o.rotation.set(0, 0, 0); g.add(o);
+        const b = (w, k, d, x, y, z, m) => { const q = new THREE.Mesh(boiteRonde(w, k, d), m); q.position.set(x, y, z); q.receiveShadow = true; g.add(q); return q; };
+        for (const x of [-0.68, 0.68]) b(0.12, h + 0.06, 0.1, x, h / 2, 0.03, cadre);
+        b(1.48, 0.12, 0.1, 0, h + 0.05, 0.03, cadre);
+        const laiton = mat('#c9a34a', 0.25, { metalness: 0.7 });
+        if (metal) {
+            if (s === 'e') { b(0.4, 0.14, 0.03, 0, h + 0.24, 0.03, mat('#111', 0.4)); const e = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.1), mat('#000', 0.4, { emissive: '#ff5a3a', emissiveIntensity: 0.9, emissiveMap: toile(128, 40, (x) => { x.fillStyle = '#000'; x.fillRect(0, 0, 128, 40); x.fillStyle = '#fff'; x.font = 'bold 36px monospace'; x.textAlign = 'center'; x.fillText('▲ 12', 64, 33); }) })); e.position.set(0, h + 0.24, 0.047); g.add(e); }
+        } else { const q = new THREE.Mesh(new THREE.SphereGeometry(0.035, 18, 14), laiton); q.position.set(0.5, 1.02, 0.07); g.add(q); b(0.05, 0.16, 0.012, 0.5, 1.02, 0.02, laiton); }
+        this.groupe.add(g);
+        return g;
     }
 
-    tele(allumee) { this.ecranTele.emissiveIntensity = allumee ? 1.6 : 0; }
+    tele(allumee) { this.mobilier.ecranTele.emissiveIntensity = allumee ? 1.6 : 0; }
     prendre(id) { const o = this.brillants.get(id); if (o) o.visible = false; }
     eclairer(force, temps, joueur) {
         const proches = [];
+        this.scene.environmentIntensity = joueur ? this.chapitre.theme.reflets * (0.2 + 0.8 * force) : 0;
         this.lampes.forEach((k, i) => {
             const f = k.active ? force * (i % 3 === 1 ? 0.8 + 0.2 * Math.sin(temps * 5 + Math.sin(temps * 2.3) * 3) : 1) : 0;
-            k.tube.material.emissiveIntensity = f;
+            k.tube.material.emissiveIntensity = f * 2; k.halo.material.opacity = f;
             if (f && joueur) proches.push({ k, f, d: Math.hypot(k.x - joueur.x, k.z - joueur.z) });
         });
         proches.sort((a, b) => a.d - b.d);
-        const limite = Math.min(14, proches[4]?.d ?? 14); // fondu avant de changer de lampe
+        const limite = Math.min(14, proches[3]?.d ?? 14); // fondu avant de changer de lampe
         this.sources.forEach((p, i) => {
             const q = proches[i];
             p.intensity = q ? 12 * q.f * Math.max(0, Math.min(1, (limite - q.d) / 2)) : 0;

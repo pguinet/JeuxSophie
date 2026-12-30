@@ -1,6 +1,8 @@
 // Plan d'un chapitre (module pur) : '#' mur, '.' sol, lettre = meuble.
 export const TAILLE = 1.6;
 export const DIRS = { N: [0, -1], S: [0, 1], E: [1, 0], O: [-1, 0] };
+/** Décorations qui prennent de la place au sol. */
+const POSES = ['etagere', 'commode', 'fauteuil', 'cartons', 'poubelle', 'panneau'];
 export const versCase = (x, z) => ({ c: Math.round(x / TAILLE), l: Math.round(z / TAILLE) });
 export const versMonde = (c, l) => ({ x: c * TAILLE, z: l * TAILLE });
 
@@ -9,6 +11,7 @@ export class Carte {
         this.plan = plan;
         this.largeur = plan[0].length;
         this.hauteur = plan.length;
+        this.obstacles = [];
     }
     libre(c, l) { return this.plan[l]?.[c] === '.'; }
     *cases() {
@@ -78,6 +81,18 @@ export class Carte {
             const d = Math.hypot(ex, ez);
             if (d > 0 && d < rayon) { x += ex / d * (rayon - d); z += ez / d * (rayon - d); }
         }
+        for (const o of this.obstacles) {
+            const ex = x - o.x, ez = z - o.z, d = Math.hypot(ex, ez), mini = o.r + rayon;
+            if (d > 0 && d < mini) { x += ex / d * (mini - d); z += ez / d * (mini - d); }
+        }
         return { x, z };
+    }
+    /** Objets posés au pied des murs : on ne marche pas à travers (le monstre, lui, suit ses cases). */
+    encombrer(deco) {
+        for (const [genre, c, l, dir] of deco) {
+            if (!POSES.includes(genre)) continue;
+            const m = versMonde(c + DIRS[dir][0] * 0.33, l + DIRS[dir][1] * 0.33);
+            this.obstacles.push({ ...m, r: 0.38 });
+        }
     }
 }

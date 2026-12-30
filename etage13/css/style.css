@@ -25,6 +25,8 @@ body { font-family: Georgia, 'Times New Roman', serif; color: #e4dfd2; user-sele
 @media (pointer: coarse) { #tactile { display: flex; } .en-jeu #tactile { visibility: visible; } }
 .ecran { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 2.6vmin; padding: 4vmin; text-align: center; background: #050508; overflow: auto; }
 #pause { background: rgba(0, 0, 0, .88); }
+#menu { background: linear-gradient(rgba(5, 5, 8, .1), rgba(5, 5, 8, .6)), #050508 url('../assets/menu.webp') center / cover; text-shadow: 0 0 10px #000, 0 0 4px #000; }
+#menu button, #menu input { text-shadow: none; }
 h1 { font-size: clamp(32px, 8vmin, 76px); font-weight: normal; letter-spacing: 1px; }
 h2 { font-weight: normal; color: #c25b52; font-size: clamp(20px, 3.6vmin, 34px); min-height: 1.2em; }
 label, input { font-size: clamp(17px, 2.8vmin, 24px); }

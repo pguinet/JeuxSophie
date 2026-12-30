@@ -1,6 +1,6 @@
 // Le vrai visage du Remplaçant, celui des gros plans : une tête sculptée par le calcul.
 import * as THREE from 'three';
-import { fusionner } from './monde.js';
+import { fusionner } from './matieres.js';
 
 const A = 0.122, B = 0.185, C = 0.145; // demi-axes du crâne
 const bosse = (x, y, cx, cy, sx, sy) => Math.exp(-(((x - cx) / sx) ** 2 + ((y - cy) / sy) ** 2) / 2);

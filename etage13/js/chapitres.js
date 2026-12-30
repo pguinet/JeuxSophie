@@ -1,6 +1,7 @@
 // Toute l'histoire : plans, objets, tâches et frayeurs. {nom} = prénom de la joueuse.
 // Tâche : but, cibles (objets, ordre libre), verbe, dire (textes), avant/apres (événements), fois.
 // Une réplique « @nom|texte » joue aussi la voix audio/nom.ogg.
+// deco : objets accrochés [genre, c, l, mur], voir Decor.accrocher.
 // collegues : personnages (Parler), sansVisage = visage gommé. cadres : portraits [c, l, mur].
 // Événements : voir EVENEMENTS dans main.js.
 export const CHAPITRES = [
@@ -23,7 +24,8 @@ export const CHAPITRES = [
             '#e............#######',
             '#####################',
         ],
-        depart: [4, 9, 'N'], theme: { mur: '#a9a895', bas: '#6d7072', sol: '#4a5560', dalle: true }, ambiante: 0.5,
+        depart: [4, 9, 'N'], theme: { mur: '#c3d0cc', bas: '#3c4d50', sol: '#a9c0d6', murPhoto: 'painted_plaster_wall', solPhoto: 'dirty_carpet', solTaille: 1.8, plinthe: '#20282b', baguette: '#9aa7a8', dalles: true, plafond: '#ffffff', fenetres: true, reflets: 0.6 },
+        deco: [['horloge', 12, 1, 'N'], ['tableau', 5, 3, 'O'], ['affiche', 5, 5, 'O'], ['extincteur', 5, 6, 'O'], ['radiateur', 7, 1, 'N'], ['radiateur', 11, 1, 'N'], ['affiche', 13, 2, 'E'], ['affiche', 3, 3, 'E'], ['cartons', 15, 6, 'O'], ['affiche', 19, 3, 'E'], ['affiche', 15, 8, 'N'], ['sortie', 5, 9, 'S'], ['extincteur', 7, 9, 'S'], ['affiche', 10, 9, 'S'], ['fauteuil', 16, 9, 'S'], ['affiche', 1, 4, 'O']], ambiante: 0.9,
         lumieres: [[2, 3], [7, 3], [12, 4], [17, 3], [5, 8], [14, 8], [4, 12]], couleur: '#dfe9ff',
         objets: { ordi: [8, 3], copie: [19, 5], plante: [1, 9], tel: [12, 3], tiroir: [15, 1], asc: [4, 10], bouton: [1, 12], samir: [3, 3], jeanne: [10, 2], hugo: [17, 3], hugoAssis: [2, 5] },
         collegues: [
@@ -77,7 +79,8 @@ export const CHAPITRES = [
             '#..s.....#..q...#',
             '####d############',
         ],
-        depart: [4, 10, 'N'], theme: { mur: '#8a6f5c', bas: '#4b3426', sol: '#5b3d28' }, ambiante: 0.38,
+        depart: [4, 10, 'N'], theme: { mur: '#a8a29a', bas: '#6d5646', sol: '#b7a99e', murPhoto: 'decrepit_wallpaper', basPhoto: 'wood_floor_worn', solPhoto: 'wood_floor_worn', murTaille: 2.2, plinthe: '#33241b', baguette: '#5b4333', lambris: true, maison: true, plafond: '#b8b2a8', fenetres: true, reflets: 0.45 },
+        deco: [['etagere', 1, 3, 'O'], ['miroir', 4, 3, 'E'], ['fauteuil', 8, 10, 'E'], ['commode', 3, 3, 'S'], ['affiche', 8, 8, 'E'], ['etagere', 1, 9, 'O'], ['horloge', 13, 3, 'S'], ['affiche', 15, 5, 'E'], ['cartons', 13, 8, 'N'], ['cartons', 15, 10, 'E'], ['poubelle', 10, 3, 'O'], ['radiateur', 13, 1, 'N']], ambiante: 0.8,
         lumieres: [[2, 2], [7, 2], [12, 2], [4, 5], [12, 6], [5, 9], [13, 9]], couleur: '#ffd6a0',
         objets: { porte: [4, 11], micro: [15, 1], tele: [3, 8], lavabo: [6, 1], fusibles: [15, 8], armoire: [4, 1], frigo: [11, 1] },
         cadres: [[9, 5, 'N'], [3, 6, 'S'], [8, 6, 'S']],
@@ -119,7 +122,8 @@ export const CHAPITRES = [
             '#TTTTTTTTTTMTTTTTTTTTT#',
             '#######################',
         ],
-        depart: [5, 3, 'O'], theme: { mur: '#b9b8a6', bas: '#2f5d57', sol: '#55534f', dalle: true, carreaux: true }, ambiante: 0.32,
+        depart: [5, 3, 'O'], theme: { mur: '#cfdcd8', bas: '#3f7a72', sol: '#8f9698', murPhoto: 'long_white_tiles', basPhoto: 'long_white_tiles', basTaille: 1.5, solPhoto: 'concrete_floor_worn_001', murTaille: 1.5, plinthe: '#1c2b29', baguette: '#27433f', plafond: '#aab4b6', reflets: 0.6 },
+        deco: [['affiche', 4, 1, 'N'], ['affiche', 6, 1, 'N'], ['horloge', 7, 2, 'E'], ['extincteur', 1, 3, 'O'], ['panneau', 4, 6, 'N'], ['affiche', 5, 6, 'N'], ['affiche', 13, 6, 'N'], ['sortie', 9, 6, 'N'], ['poubelle', 14, 6, 'N'], ['affiche', 1, 6, 'O'], ['cartons', 15, 4, 'O'], ['affiche', 21, 8, 'E'], ['affiche', 18, 4, 'S']], ambiante: 1,
         lumieres: [[3, 2], [11, 3], [18, 2], [5, 7], [11, 7], [17, 7]], couleur: '#cfe8c8',
         objets: { guichet: [2, 1], casier: [13, 1], f1: [1, 8], f2: [21, 6], f3: [16, 1], tableau: [18, 9], metro: [11, 10] },
         collegues: [
@@ -161,7 +165,8 @@ export const CHAPITRES = [
             '#p..b#b....#.......w#',
             '########D############',
         ],
-        depart: [1, 7, 'E'], theme: { mur: '#6d4a44', bas: '#2b1a1a', sol: '#3a2a28' }, ambiante: 0.3, eteint: true,
+        depart: [1, 7, 'E'], theme: { mur: '#8f8d92', bas: '#2c3133', sol: '#8d8a90', murPhoto: 'decrepit_wallpaper', solPhoto: 'dirty_carpet', solTaille: 1.8, murTaille: 2.4, plinthe: '#17191b', baguette: '#4a4644', dalles: true, plafond: '#8c8478', fenetres: true, vieux: true, reflets: 0.6 },
+        deco: [['tableau', 4, 2, 'E'], ['cartons', 1, 3, 'O'], ['affiche', 6, 2, 'O'], ['cartons', 10, 2, 'E'], ['etagere', 14, 2, 'E'], ['horloge', 12, 1, 'N'], ['affiche', 16, 2, 'O'], ['cartons', 16, 1, 'N'], ['affiche', 7, 6, 'N'], ['extincteur', 19, 7, 'S'], ['affiche', 1, 7, 'O'], ['fauteuil', 9, 7, 'S'], ['etagere', 1, 9, 'O'], ['affiche', 6, 9, 'O'], ['tableau', 14, 9, 'N'], ['poubelle', 12, 11, 'S'], ['affiche', 19, 10, 'E']], ambiante: 1.2, eteint: true,
         lumieres: [[3, 2], [8, 3], [17, 3], [15, 10], [10, 6], [3, 10], [8, 10]], couleur: '#ffb27a',
         objets: { p1: [3, 1], p2: [9, 2], p3: [18, 2], p4: [16, 11], bureau: [8, 12] },
         cadres: [[4, 6, 'N'], [11, 6, 'N'], [2, 7, 'S'], [12, 7, 'S'], [19, 6, 'N']],

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { Carte, DIRS, versMonde } from '../js/carte.js';
 import { Chasseur } from '../js/chasseur.js';
 import { CHAPITRES } from '../js/chapitres.js';
@@ -30,6 +31,11 @@ for (const ch of CHAPITRES) {
         }
         for (const k of ch.collegues ?? []) if (!k.decale) assert.ok(carte.libre(...(k.pos ?? ch.objets[k.id])), k.id);
         for (const [c, l, d] of ch.cadres ?? []) assert.ok(carte.libre(c, l) && ch.plan[l + DIRS[d][1]][c + DIRS[d][0]] === '#', `cadre ${c},${l}`);
+        for (const [genre, c, l, d] of ch.deco) {
+            assert.ok(!'#edDM'.includes(ch.plan[l][c]) && ch.plan[l + DIRS[d][1]][c + DIRS[d][0]] === '#', `${genre} ${c},${l} : pas de mur`);
+            assert.ok(genre === 'radiateur' || !(ch.theme.fenetres && l === 1 && d === 'N' && c % 2 && carte.libre(c, l)), `${genre} ${c},${l} : sur une fenêtre`);
+        }
+        for (const id of [ch.theme.murPhoto, ch.theme.solPhoto, ch.theme.basPhoto].filter(Boolean)) for (const g of ['diff', 'nor_gl', 'arm']) assert.ok(existsSync(new URL(`../assets/matieres/${id}_${g}.webp`, import.meta.url)), id);
         assert.ok((ch.chasseur?.chasse ?? 0) < 3.8, 'on court plus vite que lui');
     });
 }
@@ -74,4 +80,31 @@ test('on ne voit pas à travers un mur, et une porte est reconnue', () => {
     assert.equal(k.voit(versMonde(2, 2), versMonde(8, 2)), false);
     assert.equal(k.porte({ c: 2, l: 7 }), true);
     assert.equal(k.porte({ c: 7, l: 4 }), false);
+});
+test('chaque objet 3D utilisé existe, et aucun ne traîne pour rien', () => {
+    const lire = (f) => readFileSync(new URL(`../js/${f}.js`, import.meta.url), 'utf8');
+    const liste = [.../MODELES = \[([^\]]*)\]/.exec(lire('modeles'))[1].matchAll(/'([^']+)'/g)].map((m) => m[1]).sort();
+    assert.deepEqual(readdirSync(new URL('../assets/objets/', import.meta.url)).map((f) => f.replace('.glb', '')).sort(), liste);
+    const code = lire('mobilier') + lire('decor');
+    for (const id of liste) assert.ok(code.includes(`'${id}'`), `${id} n'est posé nulle part`);
+});
+test('les meubles contre les murs arrêtent la joueuse sans boucher le passage', () => {
+    for (const ch of CHAPITRES) {
+        const k = new Carte(ch.plan);
+        k.encombrer(ch.deco);
+        assert.ok(k.obstacles.length > 0, ch.titre);
+        // À pied, par petits pas, on atteint toujours toutes les cases libres (jusqu'à portée de main).
+        const pas = 0.2, cle = (i, j) => i * 1000 + j;
+        for (const [c, l] of [ch.depart]) {
+            const m = versMonde(c, l), file = [[Math.round(m.x / pas), Math.round(m.z / pas)]], vu = new Set(file.map(([i, j]) => cle(i, j)));
+            for (const [i, j] of file) for (const [a, b] of Object.values(DIRS)) {
+                const x = (i + a) * pas, z = (j + b) * pas, q = k.collision(x, z, 0.35);
+                if (Math.hypot(q.x - x, q.z - z) < 0.06 && !vu.has(cle(i + a, j + b))) { vu.add(cle(i + a, j + b)); file.push([i + a, j + b]); }
+            }
+            for (const { c: x, l: y } of k.explorer({ c, l }).cases) {
+                const p = versMonde(x, y);
+                assert.ok(file.some(([i, j]) => Math.hypot(i * pas - p.x, j * pas - p.z) < 0.8), `${ch.titre} : case ${x},${y} bouchée`);
+            }
+        }
+    }
 });

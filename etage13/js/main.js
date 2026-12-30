@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import { Carte, versCase, versMonde } from './carte.js';
 import { Chasseur } from './chasseur.js';
 import { CHAPITRES } from './chapitres.js';
-import { Monde, creerRemplacant } from './monde.js';
+import { Monde } from './monde.js';
+import { creerRemplacant, creerPoing } from './gens.js';
+import { chargerModeles } from './modeles.js';
 import { Entrees } from './entrees.js';
 import { creerVisage } from './visage.js';
 import { charger, sauver, effacer, nettoyerPrenom } from './save.js';
@@ -19,14 +21,24 @@ renderer.setPixelRatio(echelle);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.autoUpdate = false;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#030306');
 scene.fog = new THREE.FogExp2('#030306', 0.055);
+{ // Reflets : une pièce sombre avec quelques néons, calculée une seule fois
+    const piece = new THREE.Scene(), boite = (w, h, d, color, x, y, z, side = THREE.FrontSide) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color, side })); o.position.set(x, y, z); piece.add(o); };
+    boite(8, 3, 8, '#1c232b', 0, 0, 0, THREE.BackSide);
+    for (const [x, z] of [[-2, -2], [2, 1], [0, 3]]) boite(1.4, 0.1, 0.6, new THREE.Color('#dcebff').multiplyScalar(6), x, 1.4, z);
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(piece, 0.03).texture;
+    scene.environmentIntensity = 0;
+    pmrem.dispose();
+}
 const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 60);
 camera.rotation.order = 'YXZ';
 const ambiante = new THREE.AmbientLight('#7884a8', 1);
 const torche = new THREE.SpotLight('#ffeccb', 0, 18, 0.6, 0.7, 1.4);
-torche.position.set(0.18, -0.15, 0); torche.target.position.set(0, 0, -5);
+torche.position.set(0.22, -0.18, -0.6); torche.target.position.set(0, 0, -5);
 torche.castShadow = true; torche.shadow.mapSize.set(512, 512); torche.shadow.bias = -0.002;
 camera.add(torche, torche.target);
 // La lampe torche tenue en main
@@ -37,7 +49,7 @@ const main = new THREE.Group();
     const col = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.022, 0.06, 18), metal);
     const verre = new THREE.Mesh(new THREE.CircleGeometry(0.033, 18), new THREE.MeshBasicMaterial({ color: '#fff3cf' }));
     corps.rotation.x = col.rotation.x = -Math.PI / 2; col.position.z = -0.12; verre.position.z = -0.152; verre.rotation.y = Math.PI;
-    main.add(corps, col, verre);
+    main.add(corps, col, verre, creerPoing());
 }
 camera.add(main);
 const lui = creerRemplacant();
@@ -63,7 +75,8 @@ const jeu = {
     joueur: { x: 0, z: 0, cache: false, court: false }, lampe: true, courant: true, panne: 0, sonne: false,
     lui: { mode: 'absent' }, occupe: null, cible: null,
 };
-let chapitre, carte, monde, chasseur;
+let chapitre, carte, monde, chasseur, pret = false;
+const chargement = chargerModeles().then(() => { pret = true; });
 { // Grain de vieux film
     const cv = document.createElement('canvas'), ctx = cv.getContext('2d');
     cv.width = cv.height = 256;
@@ -185,8 +198,10 @@ function placer(c, l, cap) {
 }
 async function lancer(i) {
     chapitre = CHAPITRES[i];
+    if (!pret) { $('noir').hidden = false; $('recit').textContent = 'L’ascenseur arrive…'; await chargement; }
     monde?.detruire();
     carte = new Carte(chapitre.plan);
+    carte.encombrer(chapitre.deco);
     monde = new Monde(scene, chapitre, carte);
     chasseur = new Chasseur(carte, chapitre.chasseur);
     Object.assign(jeu, { numero: i, tache: -1, captures: 0, hurlements: 0, lampe: true, courant: true, panne: 0, sonne: false, lui: { mode: 'absent' }, occupe: null });
@@ -295,7 +310,7 @@ async function accomplir(id) {
     son.fait();
     if (jeu.numero === 3) monde.lampes[jeu.faits.size - 1].active = true;
     if (t.cacher) seCacher();
-    if (t.liberer) monde.collegues.get(t.liberer[id]).g.userData.visage.visible = true;
+    if (t.liberer) { const { visage: v, vide } = monde.collegues.get(t.liberer[id]).g.userData; v.visible = true; vide.visible = false; }
     declencher(t.avantDire);
     await dire(t.direPour?.[id]);
     if (jeu.faits.size < t.cibles.length) { jouer(); majBut(); return; }
@@ -566,6 +581,12 @@ function bougerLui(dt) {
     son.placerSons(j, entrees.yaw, p);
     return dist;
 }
+/** On n'éblouit pas quelqu'un à bout portant. */
+function presDesGens() {
+    let d = 3;
+    for (const { g } of monde.collegues.values()) if (g.visible) d = Math.min(d, Math.hypot(g.position.x - jeu.joueur.x, g.position.z - jeu.joueur.z));
+    return Math.max(0.12, (d / 3) ** 2);
+}
 function ambiance(dt, dist) {
     const danger = Math.max(0, 1 - dist / 10);
     chrono.coeur -= dt;
@@ -589,7 +610,7 @@ function ambiance(dt, dist) {
     const allume = jeu.courant && jeu.panne <= 0;
     monde.eclairer(allume ? (jeu.gresille > 0 ? 0.45 + 0.3 * Math.sin(jeu.temps * 14) : 1) : 0, jeu.temps, jeu.joueur);
     ambiante.intensity = chapitre.ambiante * (allume ? 1 : 0.45);
-    torche.intensity = jeu.lampe && (jeu.panne <= 0) ? 26 * (1 - danger * 0.4 * (0.5 + 0.5 * Math.sin(jeu.temps * 8))) : 0;
+    torche.intensity = jeu.lampe && (jeu.panne <= 0) ? 24 * presDesGens() * (1 - danger * 0.4 * (0.5 + 0.5 * Math.sin(jeu.temps * 8))) : 0;
     main.children[2].visible = torche.intensity > 0;
     const voile = (0.5 + danger * 0.4).toFixed(1);
     if (voile !== chrono.voile) { chrono.voile = voile; $('voile').style.opacity = voile; }
