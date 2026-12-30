@@ -1,0 +1,70 @@
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; background: #000; }
+body { font-family: 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif; color: #f1ede2; user-select: none; -webkit-user-select: none; touch-action: none; }
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; }
+#voile { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(circle, transparent 55%, rgba(0, 0, 0, .55) 100%); }
+#hud, #tactile { visibility: hidden; }
+.en-jeu #hud { visibility: visible; }
+#hud > * { position: fixed; }
+#but { top: 16px; left: 18px; max-width: 28vw; background: rgba(8, 11, 18, .62); padding: 10px 16px; border-radius: 8px; border-left: 4px solid #35a7ff; font-size: clamp(15px, 2.3vmin, 20px); line-height: 1.35; }
+#but:empty { display: none; }
+#pieces { top: 16px; right: 18px; background: rgba(8, 11, 18, .62); padding: 8px 16px; border-radius: 8px; font-size: 22px; font-weight: bold; }
+#course { top: 66px; right: 18px; text-align: right; display: flex; flex-direction: column; gap: 2px; font-size: 19px; text-shadow: 0 1px 6px #000; }
+#place { font-size: 46px; line-height: 1; }
+#ecart { font-size: 16px; opacity: .9; }
+#virage { top: 21vh; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; background: rgba(8, 11, 18, .72); border: 3px solid #ffb52e; border-radius: 12px; padding: 6px 22px; white-space: nowrap; font-weight: bold; }
+#virage-fleche { font-size: clamp(34px, 6.5vmin, 58px); line-height: 1; color: #ffb52e; }
+#virage-texte { font-size: clamp(18px, 3vmin, 27px); }
+#virage.alerte { border-color: #ff3a2a; background: rgba(120, 10, 5, .8); }
+#virage.alerte #virage-fleche { color: #fff; }
+#carte { left: 20px; bottom: 20px; width: min(210px, 30vmin); height: min(210px, 30vmin); }
+#compteur { right: 26px; bottom: 22px; text-align: right; text-shadow: 0 2px 10px #000; }
+#vitesse { font-size: clamp(50px, 11vmin, 92px); line-height: .9; font-style: italic; font-variant-numeric: tabular-nums; }
+#compteur small { margin-left: 8px; opacity: .8; font-size: 18px; }
+#regime { display: block; height: 7px; margin-top: 8px; border-radius: 4px; background: linear-gradient(90deg, #35a7ff, #ffd84a 70%, #ff4a3a); transform-origin: right; width: min(230px, 30vw); margin-left: auto; }
+#invite { left: 50%; bottom: 24vh; transform: translateX(-50%); background: rgba(8, 11, 18, .75); padding: 9px 18px; border-radius: 8px; font-size: 20px; white-space: nowrap; }
+#rebours { position: fixed; inset: 0; display: grid; place-items: center; font-size: 30vmin; font-weight: bold; font-style: italic; text-shadow: 0 0 40px #000; pointer-events: none; }
+#message { position: fixed; top: 34vh; left: 5vw; right: 5vw; text-align: center; font-size: clamp(20px, 3.8vmin, 34px); font-weight: bold; text-shadow: 0 0 10px #000, 0 0 4px #000; pointer-events: none; opacity: 0; transition: opacity .35s; }
+#message.visible { opacity: 1; }
+#dialogue { position: fixed; z-index: 6; left: 50%; bottom: 5vh; transform: translateX(-50%); width: min(820px, 92vw); background: rgba(8, 11, 18, .9); border-radius: 12px; padding: 20px 28px; }
+#qui { color: #7cc6ff; font-size: 19px; }
+#replique { font-size: clamp(19px, 3.1vmin, 27px); line-height: 1.45; margin: 4px 0 10px; }
+small { opacity: .6; font-size: 15px; }
+.ecran { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 2.4vmin; padding: 4vmin; text-align: center; background: #04060a; overflow: auto; }
+.leger { background: linear-gradient(rgba(4, 6, 10, .45), rgba(4, 6, 10, .82)); }
+h1 { font-size: clamp(32px, 7.4vmin, 74px); font-style: italic; letter-spacing: -.5px; text-shadow: 0 3px 24px #000; max-width: 20em; }
+#question h1 { font-size: clamp(24px, 4.6vmin, 44px); }
+h2 { color: #ffcf6b; font-size: clamp(20px, 3.6vmin, 34px); min-height: 1.2em; }
+label, input { font-size: clamp(17px, 2.7vmin, 23px); }
+input { font-family: inherit; color: #111; background: #f1ede2; border: 3px solid transparent; border-radius: 6px; padding: .3em .6em; width: 9em; text-align: center; text-transform: uppercase; }
+input.manque { border-color: #ff4a3a; }
+.colonne { display: flex; flex-direction: column; gap: 10px; min-width: min(430px, 86vw); align-items: stretch; }
+.aide { font-size: clamp(14px, 2.2vmin, 19px); line-height: 1.7; opacity: .85; text-shadow: 0 1px 6px #000; }
+button { font: inherit; font-size: clamp(16px, 2.5vmin, 22px); font-weight: bold; color: #0d1320; background: #f1ede2; border: 0; border-radius: 8px; padding: .55em 1.2em; cursor: pointer; }
+button:hover { background: #ffd84a; }
+button:disabled { opacity: .35; cursor: default; background: #f1ede2; }
+a { color: #c8d2de; font-size: 17px; }
+#recit { font-size: clamp(21px, 3.8vmin, 35px); max-width: 900px; min-height: 4em; line-height: 1.45; }
+.apparait { animation: apparait 1.1s; }
+@keyframes apparait { from { opacity: 0; } }
+#garage-haut { position: fixed; top: 24px; left: 0; right: min(400px, 44vw); display: flex; justify-content: center; align-items: center; gap: 24px; }
+#garage-nom { color: #fff; font-size: 40px; font-style: italic; min-width: 6em; text-align: center; text-shadow: 0 2px 14px #000; }
+#garage-cote { position: fixed; top: 0; right: 0; bottom: 0; width: min(400px, 44vw); padding: 20px; background: rgba(8, 11, 18, .84); display: flex; flex-direction: column; gap: 14px; }
+#garage-pieces { font-size: 28px; }
+#garage-options { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 14px; }
+#garage-options button { font-size: 16px; padding: .45em .8em; }
+#garage-sortir { background: #35a7ff; }
+.groupe { display: flex; flex-wrap: wrap; gap: 8px; }
+.groupe h3 { width: 100%; font-size: 16px; opacity: .8; }
+.groupe h3:empty { display: none; }
+#garage-options .pastille { width: 38px; height: 38px; border-radius: 50%; padding: 0; border: 3px solid rgba(255, 255, 255, .25); }
+#garage-options .choisi { outline: 3px solid #ffd84a; }
+.jauge { width: 100%; position: relative; background: rgba(255, 255, 255, .1); border-radius: 5px; overflow: hidden; font-size: 15px; }
+.jauge span { position: relative; z-index: 1; padding: 4px 10px; display: block; text-shadow: 0 1px 3px #000; }
+.jauge i { position: absolute; inset: 0 auto 0 0; background: #2b7fc4; }
+#tactile { position: fixed; left: 14px; right: 14px; bottom: 16px; display: none; gap: 12px; z-index: 5; align-items: flex-end; }
+#tactile span { flex: 1; }
+#tactile button { width: 68px; height: 68px; border-radius: 50%; padding: 0; opacity: .7; touch-action: none; }
+@media (pointer: coarse) { #tactile { display: flex; } .en-jeu #tactile { visibility: visible; } #carte { bottom: 100px; } #compteur { bottom: 100px; } }
+.horreur #hud, .horreur #message, .horreur #tactile { visibility: hidden !important; }

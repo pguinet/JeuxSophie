@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Le Passager de Minuit</title>
+    <script type="importmap">{ "imports": { "three": "/vendor/three@0.170.0/three.module.js", "three/addons/": "/vendor/three@0.170.0/examples/jsm/" } }</script>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <canvas id="scene"></canvas>
+    <div id="voile"></div>
+    <div id="hud">
+        <span id="but"></span>
+        <div id="course" hidden><b id="place"></b><span id="tour"></span><span id="chrono"></span><span id="ecart"></span></div>
+        <div id="virage" hidden><b id="virage-fleche"></b><span id="virage-texte"></span></div>
+        <span id="pieces"></span>
+        <canvas id="carte" width="260" height="260"></canvas>
+        <div id="compteur"><b id="vitesse">0</b><small>km/h</small><i id="regime"></i></div>
+        <div id="invite" hidden></div>
+    </div>
+    <div id="rebours"></div>
+    <div id="message"></div>
+    <div id="tactile"><button data-touche="ArrowLeft">◀</button><button data-touche="ArrowRight">▶</button><span></span><button data-touche="phares">💡</button><button data-touche="agir">✋</button><button data-touche="Space">✴</button><button data-touche="ArrowDown">▼</button><button data-touche="ArrowUp">▲</button></div>
+    <div id="dialogue" hidden><b id="qui"></b><p id="replique"></p><small>E ou clic pour continuer</small></div>
+    <div id="garage" hidden>
+        <div id="garage-haut"><button id="garage-avant">◀</button><h2 id="garage-nom"></h2><button id="garage-apres">▶</button></div>
+        <div id="garage-cote"><b id="garage-pieces"></b><div id="garage-options"></div><button id="garage-sortir">Partir avec cette voiture</button></div>
+    </div>
+    <div id="noir" class="ecran" hidden><h2 id="titre"></h2><p id="recit"></p><small>E ou clic pour continuer</small></div>
+    <div id="question" class="ecran leger" hidden><h1 id="question-texte"></h1><div id="choix" class="colonne"></div></div>
+    <div id="menu" class="ecran leger">
+        <h1>Le Passager de Minuit</h1>
+        <label>Ton prénom, pour la plaque : <input id="prenom" maxlength="10" autocomplete="off"></label>
+        <div id="nuits" class="colonne"></div>
+        <p class="aide">Conduire : flèches ou Z Q S D · Dérapage : Espace · Phares : F · Vue : C<br>Remettre la voiture sur la route : R · Agir : E · Klaxon : H · Pause : Échap</p>
+        <p class="aide">🎧 Avec un casque, pas trop fort. Il y a de vrais sursauts !</p>
+        <a href="../">Retour aux jeux</a>
+    </div>
+    <div id="pause" class="ecran leger" hidden><h1>Pause</h1><p class="aide">Tout va bien, ce n’est qu’un jeu. Respire !</p><div class="colonne"><button id="reprendre">Continuer</button><a href="./">Menu</a></div></div>
+    <div id="entracte" class="ecran leger" hidden><h1 id="entracte-titre"></h1><p id="entracte-texte" class="aide"></p><div class="colonne"><button id="suite">Nuit suivante</button><a href="./">Menu</a></div></div>
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>
