@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { TAILLE as T } from './carte.js';
 import { mat, toile, boiteRonde, anneaux, hasardFixe } from './matieres.js';
+import { geoAnse, geoTasse } from './objets.js';
 import { poser } from './modeles.js';
 
 const H = 2.7, PI = Math.PI;
@@ -40,6 +41,8 @@ const papier = (h) => toile(128, 180, (c, w, k) => {
 export class Mobilier {
     constructor(theme) {
         this.h = hasardFixe(11); this.theme = theme; this.vieux = !!theme.vieux; this.n = 0;
+        this.fumants = []; // là où monte de la vapeur
+        this.cafe = mat('#24140b', 0.12, {});
         this.ecrans = [0, 1, 2].map((i) => new THREE.MeshStandardMaterial({ color: '#000', roughness: 0.2, emissive: '#fff', emissiveIntensity: 0.75, emissiveMap: peindreEcran(i, this.h) }));
         this.eteint = mat('#0b0e11', 0.15);
         this.touches = mat('#fff', 0.6, { map: clavier() });
@@ -74,8 +77,24 @@ export class Mobilier {
     o(id, x, y, z, tour = 0, taille = 1, ombre = true) { poser(this.g, id, x, y, z, { tour, taille, ombre }); }
     tasse(x, y, z, couleur = ['#b5483c', '#e3ddcc', '#3f6f8f', '#d9a441'][this.n % 4]) {
         const m = mat(couleur, 0.25);
-        this.cyl(0.038, 0.034, 0.095, x, y + 0.048, z, m); this.aplat(0.05, 0.05, x, y + 0.0965, z, mat('#24140b', 0.15));
-        this.piece(new THREE.TorusGeometry(0.026, 0.007, 8, 16), m, x + 0.04, y + 0.05, z, false);
+        this.piece(geoTasse(22), m, x, y, z, false); this.piece(geoAnse(), m, x, y, z, false);
+        this.disque(0.0366, x, y + 0.078, z, this.cafe);
+    }
+    disque(r, x, y, z, m) { const o = this.piece(new THREE.CircleGeometry(r, 24), m, x, y, z, false); o.rotation.x = -PI / 2; return o; }
+    /** Cafetière à filtre, chaude, avec sa verseuse en verre. */
+    cafetiere(x, y, z) {
+        const tour = (pts, m, dx = 0, dz = 0) => this.piece(new THREE.LatheGeometry(pts.map(([a, b]) => new THREE.Vector2(a, b)), 36), m, x + dx, y, z + dz, false);
+        this.b(0.26, 0.05, 0.34, x, y + 0.025, z, this.noir, 0.02); this.b(0.25, 0.4, 0.12, x, y + 0.23, z - 0.11, this.noir, 0.025); this.b(0.26, 0.13, 0.32, x, y + 0.405, z, this.noir, 0.03);
+        this.b(0.262, 0.012, 0.322, x, y + 0.345, z, this.chrome, 0.004); this.b(0.18, 0.006, 0.02, x, y + 0.473, z + 0.03, this.gris, 0.002);
+        tour([[0.075, 0.05], [0.08, 0.052], [0.08, 0.058], [0, 0.059]], this.chrome, 0, 0.05); // plaque chauffante
+        tour([[0.05, 0.34], [0.045, 0.3], [0.014, 0.285], [0, 0.285]], this.noir, 0, 0.05); // porte-filtre
+        tour([[0, 0.062], [0.062, 0.062], [0.07, 0.075], [0.073, 0.12], [0.071, 0.15], [0, 0.15]], this.cafe, 0, 0.05);
+        tour([[0.064, 0.06], [0.073, 0.074], [0.077, 0.12], [0.074, 0.165], [0.056, 0.2], [0.053, 0.225], [0.058, 0.24]], mat('#cfe0e0', 0.04, { transparent: true, opacity: 0.25, side: THREE.DoubleSide }), 0, 0.05);
+        tour([[0.0555, 0.206], [0.059, 0.208], [0.0565, 0.224], [0.0535, 0.224]], this.chrome, 0, 0.05); tour([[0, 0.252], [0.05, 0.25], [0.058, 0.242], [0.058, 0.236]], this.noir, 0, 0.05);
+        const anse = new THREE.CatmullRomCurve3([[0.06, 0.22], [0.115, 0.225], [0.125, 0.19], [0.115, 0.11], [0.078, 0.1]].map(([a, b]) => new THREE.Vector3(a * 0.75, b, a * 0.66)));
+        this.piece(new THREE.TubeGeometry(anse, 24, 0.009, 10), this.noir, x, y, z + 0.05, false);
+        this.b(0.022, 0.03, 0.012, x - 0.085, y + 0.4, z + 0.161, this.rouge, 0.004); this.b(0.08, 0.034, 0.008, x + 0.05, y + 0.4, z + 0.16, this.led, 0.004);
+        this.fumants.push({ g: this.g, x, y: y + 0.24, z: z + 0.06 });
     }
     papiers(x, y, z, n = 3) { for (let i = 0; i < n; i++) this.aplat(0.2, 0.28, x + this.h() * 0.06, y + 0.003 + i * 0.002, z + this.h() * 0.08, this.feuille, this.h() * 1.2 - 0.6); }
     ecran(x, y, z, tour, m) {
@@ -106,7 +125,13 @@ export class Mobilier {
     _k() { // coin café
         this.b(1.5, 0.86, 0.62, 0, 0.45, -0.42, this.blanc); this.b(1.56, 0.04, 0.68, 0, 0.9, -0.41, this.bois);
         for (const x of [-0.5, 0, 0.5]) { this.b(0.46, 0.66, 0.02, x, 0.47, -0.1, mat('#6e8288', 0.45)); this.b(0.14, 0.015, 0.03, x, 0.74, -0.08, this.chrome); }
-        this.b(0.34, 0.44, 0.38, -0.42, 1.14, -0.45, this.noir, 0.03); this.b(0.3, 0.1, 0.03, -0.42, 1.28, -0.255, this.led); this.cyl(0.06, 0.05, 0.12, -0.42, 0.99, -0.25, this.verre);
+        this.cafetiere(-0.42, 0.92, -0.42);
+        // Sucrier, touillettes, serviettes et mot de Samir
+        this.piece(new THREE.LatheGeometry([[0, 0], [0.04, 0], [0.046, 0.01], [0.046, 0.075], [0.04, 0.085], [0.012, 0.095], [0.008, 0.108], [0, 0.11]].map(([a, b]) => new THREE.Vector2(a, b)), 28), this.blanc, -0.17, 0.92, -0.52, false);
+        this.piece(new THREE.CylinderGeometry(0.032, 0.028, 0.08, 24, 1, true), mat('#6e8288', 0.3, { side: THREE.DoubleSide }), -0.14, 0.96, -0.32, false);
+        for (let i = 0; i < 9; i++) { const o = this.b(0.006, 0.13, 0.0015, -0.14 + this.h() * 0.03 - 0.015, 0.995, -0.32 + this.h() * 0.03 - 0.015, this.boisClair, 0.0006); o.rotation.set(this.h() * 0.4 - 0.2, this.h() * 3, this.h() * 0.4 - 0.2); }
+        for (let i = 0; i < 6; i++) this.b(0.12, 0.004, 0.12, 0.4, 0.923 + i * 0.0045, -0.24, this.creme, 0.001).rotation.y = this.h() * 0.12;
+        this.plan(0.19, 0.15, -0.12, 1.3, -0.755, mat('#fff', 0.9, { map: toile(380, 300, (c) => { c.fillStyle = '#ffe36b'; c.fillRect(0, 0, 380, 300); c.fillStyle = '#2a2a3a'; c.font = '36px "Comic Sans MS", cursive'; ['Café à volonté !', 'Lavez vos tasses.', '(Celle de Camille', 'reste ici.)', '— Samir'].forEach((l, i) => c.fillText(l, 26, 62 + i * 50)); }) }));
         for (const [i, x] of [0.02, 0.14, 0.27].entries()) { this.n = i; this.tasse(x, 0.92, -0.35 - (i % 2) * 0.12); }
         this.o('pot_enamel_01', 0.55, 0.92, -0.45, 0.4, 0.9);
         this.b(1.5, 0.55, 0.3, 0, 1.9, -0.62, this.blanc); for (const x of [-0.5, 0, 0.5]) this.b(0.47, 0.5, 0.02, x, 1.9, -0.46, mat('#6e8288', 0.45));
@@ -140,6 +165,7 @@ export class Mobilier {
         this.b(1.3, 0.04, 0.8, 0, 0.74, 0, this.vieux ? this.bois : this.boisClair, 0.018); this.pieds(1.15, 0.65, 0.72, this.chrome);
         this.o('SchoolChair_01', -0.35, 0, -0.55, 0.3, 0.95); this.o('SchoolChair_01', 0.35, 0, 0.55, PI - 0.4, 0.95);
         this.tasse(-0.2, 0.76, 0.1, '#b5483c'); this.tasse(0.3, 0.76, -0.12, '#e3ddcc'); this.papiers(0, 0.76, 0, 2);
+        if (this.vieux) this.fumants.push({ g: this.g, x: 0.3, y: 0.84, z: -0.12 }); // encore chaud…
     }
     _p() { this.o('potted_plant_02', 0, 0.16, 0, this.n, 1.55); }
     _l() { // lit
@@ -178,7 +204,7 @@ export class Mobilier {
     _i() { // plan de travail et micro-ondes
         this.b(T, 0.84, 0.62, 0, 0.44, -0.46, mat('#6e8288', 0.45)); this.b(T, 0.045, 0.7, 0, 0.88, -0.44, this.bois);
         for (const x of [-0.4, 0.4]) { this.b(0.74, 0.62, 0.02, x, 0.42, -0.14, mat('#7f959b', 0.45)); this.b(0.16, 0.015, 0.03, x, 0.68, -0.12, this.chrome); }
-        this.o('vintage_microwave', -0.2, 0.9, -0.45, 0, 0.78); this.o('pot_enamel_01', 0.55, 0.9, -0.42, 1, 1);
+        this.o('vintage_microwave', -0.2, 0.9, -0.45, 0, 0.78); this.cafetiere(0.5, 0.9, -0.44);
         this.b(T, 0.55, 0.3, 0, 1.95, -0.63, mat('#6e8288', 0.45)); for (const x of [-0.4, 0.4]) this.b(0.74, 0.5, 0.02, x, 1.95, -0.47, mat('#7f959b', 0.45));
         this.cyl(0.11, 0.1, 0.012, 0.34, 0.91, -0.22, this.blanc);
     }
@@ -201,6 +227,7 @@ export class Mobilier {
         this.o('cardboard_box_01', -0.35, 0.27, 0.15, 0.5, 1.45); this.o('trashbag', 0.35, 0, 0.2, 2, 1); this.o('boombox', -0.35, 0.5, 0.15, 0.3, 0.7);
     }
     _x() { // tableau électrique
+        if (!this.theme.maison) { this.b(1.3, 2.3, 0.08, 0, 1.15, -0.79, this.tole); for (const x of [-0.6, 0.6]) this.b(0.07, H, 0.1, x, H / 2, -0.77, this.gris); } // panneau porteur, sur le quai
         this.o('power_box_01', -0.1, 1.45, -0.7, 0, 1.75); for (const x of [-0.2, 0, 0.18]) this.cyl(0.022, 0.022, H - 1.85, x, (H + 1.85) / 2, -0.74, this.gris, 10);
         this.cyl(0.022, 0.022, 1, 0, 0.5, -0.74, this.gris, 10); this.b(0.06, 0.06, 0.04, 0.4, 1.5, -0.74, this.rouge, 0.01);
         this.o('utility_box_01', 0, 0, -0.45, 0, 0.85);

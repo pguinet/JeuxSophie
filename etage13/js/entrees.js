@@ -1,19 +1,25 @@
 // Clavier + souris, ou doigts sur écran tactile.
 export class Entrees {
-    constructor(canvas, { lampe, action, pause }) {
+    constructor(canvas, { lampe, action, pause, sac, boire, choisir, defiler }) {
         this.touches = new Set();
         this.yaw = 0; this.pitch = 0;
         this.stick = { x: 0, y: 0 };
         this.actif = false;
         this.canvas = canvas;
         addEventListener('keydown', (e) => {
+            if ((e.code === 'KeyI' || e.code === 'Tab') && !e.repeat && sac()) { e.preventDefault(); return; }
             if (!this.actif) return;
             if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
             if (!e.repeat && e.code === 'KeyF') lampe();
+            if (!e.repeat && e.code === 'KeyC') boire();
+            const rang = /^(?:Digit|Numpad)(\d)$/.exec(e.code);
+            if (rang && !e.repeat) choisir((Number(rang[1]) + 9) % 10);
             if (!e.repeat && (e.code === 'KeyE' || e.code === 'Space')) action();
             this.touches.add(e.code);
         });
         addEventListener('keyup', (e) => this.touches.delete(e.code));
+        let cran = 0; // une seule case à la fois, même avec un pavé tactile
+        addEventListener('wheel', (e) => { if (this.actif && e.deltaY && e.timeStamp - cran > 120) { cran = e.timeStamp; defiler(Math.sign(e.deltaY)); } }, { passive: true });
         addEventListener('blur', () => this.touches.clear());
         document.addEventListener('pointerlockchange', () => {
             if (!document.pointerLockElement && this.actif) pause();

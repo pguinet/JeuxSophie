@@ -12,13 +12,22 @@
     <div id="fentes" hidden></div>
     <div id="voile"></div>
     <div id="grain"></div>
+    <div id="chaleur"></div>
     <div id="hud"><span id="but"></span><span id="badge"></span></div>
     <div id="viseur"></div>
     <div id="invite" hidden></div>
     <div id="jauge" hidden><div id="jauge-plein"></div></div>
     <div id="message"></div>
-    <div id="tactile"><button id="btn-lampe">🔦</button><button id="btn-action" hidden>✋</button></div>
+    <div id="barre-nom"></div>
+    <div id="barre"></div>
+    <div id="energie" hidden>☕ <div><div id="energie-plein"></div></div></div>
+    <div id="trouve"><img id="trouve-image" alt=""><p><small>Dans ton sac (touche I)</small><span id="trouve-nom"></span></p></div>
+    <div id="tactile"><button id="btn-boire" hidden>☕</button><button id="btn-sac">🎒</button><button id="btn-action" hidden>✋</button></div>
     <div id="dialogue" hidden><p id="replique"></p><small>E ou clic pour continuer</small></div>
+    <div id="sac" hidden>
+        <div id="sac-fiche"><h2 id="sac-nom"></h2><p id="sac-texte"></p><div><button id="sac-action"></button><button id="sac-retourner">Retourner</button></div></div>
+        <div id="sac-panneau"><h1>Ton sac</h1><div id="sac-cases"></div><button id="sac-fermer">Fermer le sac (I)</button><small>Glisse la souris sur l’objet pour le tourner</small></div>
+    </div>
     <div id="noir" class="ecran" hidden><h2 id="titre-chapitre"></h2><p id="recit"></p><small>E ou clic pour continuer</small></div>
     <div id="question" class="ecran" hidden><h1 id="question-texte"></h1><div id="choix"></div></div>
 
@@ -26,7 +35,7 @@
         <h1>Le Treizième Étage</h1>
         <label>Prénom sur ton badge : <input id="prenom" maxlength="12" autocomplete="off"></label>
         <div id="chapitres"></div>
-        <p class="aide">Marcher : flèches ou Z Q S D · Regarder : souris · Courir : Maj<br>Agir (objet jaune) : E ou clic · Lampe torche : F · Pause : Échap</p>
+        <p class="aide">Marcher : flèches ou Z Q S D · Regarder : souris · Courir : Maj<br>Agir (objet jaune) : E ou clic · Barre du bas : touches 1, 2, 3… ou molette · Regarder dans ton sac : I · Pause : Échap</p>
         <p class="aide">🎧 Avec un casque, pas trop fort. Il y a de gros sursauts !</p>
         <a href="../">Retour aux jeux</a>
     </div>

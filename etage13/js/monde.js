@@ -5,6 +5,7 @@ import { mat, toile, boiteRonde, fusionner } from './matieres.js';
 import { Decor, H } from './decor.js';
 import { Mobilier, ORIENTES } from './mobilier.js';
 import { creerCollegue } from './gens.js';
+import { creerVapeur } from './objets.js';
 
 export const CAP_MODELE = { S: 0, E: Math.PI / 2, N: Math.PI, O: -Math.PI / 2 };
 
@@ -38,6 +39,7 @@ export class Monde {
             this.collegues.set(k.id, { ...k, g });
         }
         for (const [c, l, dir] of chapitre.cadres ?? []) this.cadre(c, l, dir);
+        this.vapeurs = this.mobilier.fumants.map(({ g, x, y, z }) => { const v = creerVapeur(1.5); v.position.set(x, y, z).applyMatrix4(g.matrixWorld); this.groupe.add(v); return v; });
         this.poussiere();
         this.brillants = new Map();
         for (const [id, couleur] of Object.entries(chapitre.ramassables ?? {})) {
@@ -182,6 +184,7 @@ export class Monde {
     prendre(id) { const o = this.brillants.get(id); if (o) o.visible = false; }
     eclairer(force, temps, joueur) {
         const proches = [];
+        this.clarte = 0.25 + 0.75 * force; // la vapeur ne brille pas dans le noir
         this.scene.environmentIntensity = joueur ? this.chapitre.theme.reflets * (0.2 + 0.8 * force) : 0;
         this.lampes.forEach((k, i) => {
             const f = k.active ? force * (i % 3 === 1 ? 0.8 + 0.2 * Math.sin(temps * 5 + Math.sin(temps * 2.3) * 3) : 1) : 0;
@@ -213,6 +216,7 @@ export class Monde {
     animer(temps) {
         const pouls = 0.35 + 0.2 * Math.sin(temps * 3.5);
         for (const { o, force } of this.surlignes) o.material.emissiveIntensity = pouls * force;
+        for (const v of this.vapeurs) v.userData.animer(temps, 0.7 * (this.clarte ?? 1));
         this.grains.position.set(Math.sin(temps * 0.13) * 0.5, Math.sin(temps * 0.21) * 0.1, Math.cos(temps * 0.11) * 0.5);
         for (const o of this.brillants.values()) { o.rotation.y = temps * 1.5; o.position.y = 1 + Math.sin(temps * 2) * 0.07; }
     }

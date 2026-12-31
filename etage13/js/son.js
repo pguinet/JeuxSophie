@@ -98,6 +98,31 @@ export const pasLui = () => {
 export const respire = () => souffle(700, 0.9, 1.5, spatial, 2, 0.7);
 export const coeur = (v) => { note(62, v, 0.17, 'sine', 38); setTimeout(() => note(54, v * 0.7, 0.17, 'sine', 34), 190); };
 export const clic = () => souffle(2600, 0.3, 0.04);
+/** Le café qui coule : filet d'eau dont le son monte à mesure que la tasse se remplit. */
+let coule = null;
+export function verser(duree) {
+    if (!ctx) return;
+    stopVerser();
+    const s = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime;
+    s.buffer = bruitBuf; s.loop = true;
+    for (const [de, a, q, v] of [[420, 1050, 5, 0.5], [1500, 2600, 3, 0.16]]) {
+        const f = ctx.createBiquadFilter(), k = ctx.createGain(); f.type = 'bandpass'; f.Q.value = q; k.gain.value = v;
+        f.frequency.setValueAtTime(de, t); for (let i = 1; i < duree * 20; i++) f.frequency.linearRampToValueAtTime((de + (a - de) * i / duree / 20) * (0.9 + Math.random() * 0.2), t + i / 20);
+        s.connect(f).connect(k).connect(g);
+    }
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.9, t + 0.4); g.gain.setValueAtTime(0.9, t + duree - 0.35); g.gain.linearRampToValueAtTime(0, t + duree);
+    g.connect(sortie); s.start(); s.stop(t + duree);
+    coule = g;
+}
+export function stopVerser() { if (coule) { coule.disconnect(); coule = null; } }
+export const gorgee = () => {
+    souffle(2300, 0.5, 0.45, sortie, 3, 0.3); // on aspire
+    for (const [t, f] of [[520, 210], [660, 170]]) setTimeout(() => { note(f, 0.5, 0.11, 'sine', f * 1.9); souffle(420, 0.4, 0.08); }, t);
+    setTimeout(() => souffle(850, 0.35, 0.8, sortie, 1.2, 0.25), 1150); // ahhh…
+};
+/** Fermeture éclair du sac. */
+export const fermeture = (ouvre) => { for (let i = 0; i < 16; i++) setTimeout(() => souffle(1700 + (ouvre ? i : 16 - i) * 130, 0.3, 0.03, sortie, 4), i * 17); };
+export const ranger = (volume = 1) => { souffle(700, 0.4 * volume, 0.16, sortie, 0.8); if (volume < 1) return; note(660, 0.07, 0.2); setTimeout(() => note(990, 0.07, 0.35), 90); };
 export const papier = () => { for (let i = 0; i < 6; i++) setTimeout(() => souffle(3000 + Math.random() * 2500, 0.3, 0.07), i * 45); };
 export const porte = () => { note(85, 1, 0.5, 'triangle', 32); souffle(190, 1, 0.35); };
 export const grincement = () => note(210 + Math.random() * 120, 0.05, 1.6, 'sawtooth', 330 + Math.random() * 200);

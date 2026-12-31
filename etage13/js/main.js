@@ -9,6 +9,9 @@ import { chargerModeles } from './modeles.js';
 import { Entrees } from './entrees.js';
 import { creerVisage } from './visage.js';
 import { charger, sauver, effacer, nettoyerPrenom } from './save.js';
+import { EcranSac } from './ecran-sac.js';
+import { creerMainTasse, creerObjet, creerTasse, creerVerseuse } from './objets.js';
+import { ENERGIE_MAX, OBJETS, Tasse, TASSES_PAR_CAFETIERE, sacInitial } from './sac.js';
 import * as son from './son.js';
 
 const $ = (id) => document.getElementById(id);
@@ -52,6 +55,16 @@ const main = new THREE.Group();
     main.add(corps, col, verre, creerPoing());
 }
 camera.add(main);
+// La tasse de café, dans l'autre main ; le café qui coule quand on se sert
+const mainTasse = new THREE.Group(), filet = new THREE.Mesh(new THREE.CylinderGeometry(0.0028, 0.0022, 1, 10).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ color: '#3a1c0b', roughness: 0.1 }));
+const verseuse = creerVerseuse(creerPoing());
+let tasse3d = null;
+mainTasse.visible = false;
+// Tout autre objet du sac, tenu devant soi
+const mainObjet = new THREE.Group(), poingObjet = creerPoing();
+poingObjet.position.set(0.02, -0.068, 0.012); poingObjet.rotation.set(0.35, 0, 0);
+mainObjet.add(poingObjet);
+camera.add(mainTasse, mainObjet);
 const lui = creerRemplacant();
 lui.visible = false;
 scene.add(camera, ambiante, lui);
@@ -72,8 +85,9 @@ redimensionner();
 const save = charger();
 const jeu = {
     etat: 'menu', numero: 0, tache: 0, faits: new Set(), fois: 0, temps: 0, captures: 0,
-    joueur: { x: 0, z: 0, cache: false, court: false }, lampe: true, courant: true, panne: 0, sonne: false,
+    joueur: { x: 0, z: 0, cache: false, court: false }, enMain: null, courant: true, panne: 0, sonne: false,
     lui: { mode: 'absent' }, occupe: null, cible: null,
+    sac: null, tasse: null, energie: 0, gorgee: null, cafes: new Map(),
 };
 let chapitre, carte, monde, chasseur, pret = false;
 const chargement = chargerModeles().then(() => { pret = true; });
@@ -85,7 +99,8 @@ const chargement = chargerModeles().then(() => { pret = true; });
     ctx.putImageData(img, 0, 0);
     $('grain').style.backgroundImage = `url(${cv.toDataURL()})`;
 }
-const entrees = new Entrees($('scene'), { lampe: basculerLampe, action: agir, pause: mettreEnPause });
+const entrees = new Entrees($('scene'), { lampe: () => prendre('lampe'), choisir: prendreRang, defiler, action: agir, pause: mettreEnPause, sac: basculerSac, boire });
+const ecranSac = new EcranSac(renderer, scene.environment, { infos: () => ({ prenom: badgeEfface(), fond: chapitre?.fondTasse }), utiliser: utiliserObjet });
 
 // ---------- Textes et écrans ----------
 /** Affiche une réplique ({nom} remplacé) et joue sa voix s'il y en a une. */
@@ -165,10 +180,172 @@ function mettreEnPause() {
     $('pause').hidden = false;
 }
 $('reprendre').onclick = () => { $('pause').hidden = true; jouer(); entrees.verrouiller(); };
-$('btn-lampe').onclick = () => basculerLampe();
 $('btn-action').onclick = () => agir();
-function basculerLampe() { if (jeu.etat === 'jeu') { jeu.lampe = !jeu.lampe; son.clic(); } }
-function majBadge() { $('badge').textContent = `🪪 ${effacer(save.prenom, jeu.numero + jeu.captures)}`; }
+
+// ---------- Barre du bas : ce que l'on tient en main ----------
+const CASES_BARRE = 8;
+let minuteurNom;
+/** Prend l'objet en main, ou le range s'il y est déjà (null : mains vides). */
+function prendre(id) {
+    if (jeu.etat !== 'jeu' || jeu.occupe || jeu.gorgee || (id && !jeu.sac.nombre(id))) return;
+    jeu.enMain = id === jeu.enMain ? null : id;
+    if (jeu.enMain === 'lampe') son.clic(); else son.ranger(0.35);
+    majBarre();
+    $('barre-nom').textContent = jeu.enMain ? nomObjet(jeu.enMain) : 'Mains vides';
+    $('barre-nom').classList.add('visible');
+    clearTimeout(minuteurNom);
+    minuteurNom = setTimeout(() => $('barre-nom').classList.remove('visible'), 1600);
+}
+function prendreRang(i) { const id = jeu.sac?.liste()[i]; if (id) prendre(id); }
+/** Molette : objet suivant ou précédent, en passant par les mains vides. */
+function defiler(sens) {
+    if (jeu.etat !== 'jeu') return;
+    const ids = [null, ...jeu.sac.liste()], id = ids[(ids.indexOf(jeu.enMain) + sens + ids.length) % ids.length];
+    prendre(id ?? jeu.enMain);
+}
+const nomObjet = (id) => OBJETS[id].nom.replaceAll('{nom}', badgeEfface());
+function majBarre() {
+    if (!jeu.sac) return;
+    const ids = jeu.sac.liste();
+    $('barre').replaceChildren(...Array.from({ length: Math.max(CASES_BARRE, ids.length) }, (_, i) => {
+        const id = ids[i], b = document.createElement('div'), n = document.createElement('kbd');
+        b.className = 'case'; n.textContent = (i + 1) % 10; b.append(n);
+        if (!id) return b;
+        const image = document.createElement('img');
+        image.src = ecranSac.vignette(id); image.alt = nomObjet(id); image.draggable = false; b.append(image);
+        if (jeu.sac.nombre(id) > 1) { const s = document.createElement('span'); s.textContent = `×${jeu.sac.nombre(id)}`; b.append(s); }
+        b.classList.toggle('choisie', id === jeu.enMain);
+        b.onclick = () => prendre(id);
+        return b;
+    }));
+}
+let objetTenu = null, idTenu = null, sortiLampe = 0, sortiObjet = 0;
+/** La lampe ou l'objet choisi monte dans la main droite ; le reste redescend. */
+function animerMains(dt, verse) {
+    const autre = jeu.enMain && !['lampe', 'cafe'].includes(jeu.enMain) ? jeu.enMain : null, k = Math.min(1, dt * 7);
+    const libre = !verse && !jeu.joueur.cache;
+    sortiLampe += ((jeu.enMain === 'lampe' && !verse ? 1 : 0) - sortiLampe) * k;
+    main.visible = sortiLampe > 0.03; main.position.y -= (1 - sortiLampe) * 0.35;
+    if (autre && autre !== idTenu) {
+        if (objetTenu) { mainObjet.remove(objetTenu); objetTenu.traverse((o) => { o.geometry?.dispose(); if (o.isMesh) { o.material.map?.dispose(); o.material.dispose(); } }); }
+        objetTenu = creerObjet(autre, { prenom: badgeEfface(), fond: chapitre.fondTasse }); idTenu = autre;
+        objetTenu.scale.setScalar(0.085); objetTenu.rotation.set(-0.12, -0.18, 0); mainObjet.add(objetTenu); sortiObjet = 0;
+    }
+    sortiObjet += ((autre && libre ? 1 : 0) - sortiObjet) * k;
+    mainObjet.visible = sortiObjet > 0.03;
+    mainObjet.position.set(0.17, -0.085 - (1 - sortiObjet) * 0.35 + Math.sin(jeu.temps * (jeu.joueur.marche ? 8 : 1.4)) * (jeu.joueur.marche ? 0.005 : 0.0015), -0.38);
+}
+function badgeEfface() { return effacer(save.prenom, jeu.numero + jeu.captures); }
+function majBadge() { $('badge').textContent = `🪪 ${badgeEfface()}`; ecranSac.oublier('badge'); if (idTenu === 'badge') idTenu = null; majBarre(); }
+
+// ---------- Sac et café ----------
+/** Ouvre ou ferme le sac ; le jeu attend pendant qu'on fouille. Faux si ce n'est pas le moment. */
+function basculerSac() {
+    if (jeu.etat === 'sac') { ecranSac.fermer(); son.fermeture(false); jouer(); entrees.verrouiller(); return true; }
+    if (jeu.etat !== 'jeu' || jeu.occupe || jeu.gorgee) return false;
+    arreter('sac');
+    document.exitPointerLock?.();
+    document.body.classList.remove('en-jeu');
+    son.fermeture(true);
+    for (const id of ['trouve', 'message']) $(id).classList.remove('visible');
+    if (jeu.enMain) ecranSac.choisi = jeu.enMain;
+    ecranSac.ouvrir(jeu.sac, () => renderer.render(scene, camera));
+    return true;
+}
+$('btn-sac').onclick = $('sac-fermer').onclick = basculerSac;
+$('btn-boire').onclick = () => boire();
+addEventListener('keydown', (e) => {
+    if (jeu.etat !== 'sac') return;
+    if (e.code === 'Escape') basculerSac();
+    if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') ecranSac.deplacer(e.code === 'ArrowRight' ? 1 : -1);
+});
+function utiliserObjet(id) {
+    basculerSac();
+    if (id === 'cafe') boire(); else if (jeu.enMain !== id) prendre(id);
+}
+let minuteurTrouve;
+/** Range un objet dans le sac et le montre un instant en bas de l'écran. */
+function donner(id) {
+    if (!id) return;
+    if (id === 'cafe') { jeu.tasse = new Tasse(); jeu.sac.retirer('cafe'); ecranSac.oublier('cafe'); }
+    jeu.sac.ajouter(id);
+    $('trouve-image').src = ecranSac.vignette(id);
+    $('trouve-nom').textContent = nomObjet(id);
+    $('trouve').classList.add('visible');
+    clearTimeout(minuteurTrouve);
+    minuteurTrouve = setTimeout(() => $('trouve').classList.remove('visible'), 4500);
+    son.ranger();
+    if (id === 'cafe') { jeu.avantCafe = jeu.enMain; jeu.enMain = 'cafe'; message('E ou clic : boire une gorgée', 6); }
+    majBarre();
+}
+const cleCase = ([c, l]) => `${c},${l}`;
+function nouvelleTasse() {
+    if (tasse3d) { mainTasse.clear(); tasse3d.main.traverse((o) => { o.geometry?.dispose(); if (o.isMesh) { o.material.map?.dispose(); o.material.dispose(); } }); }
+    const tasse = creerTasse(chapitre.fondTasse);
+    tasse3d = { tasse, main: creerMainTasse(tasse), leve: 0, sorti: 0 };
+    mainTasse.add(tasse3d.main, filet, verseuse);
+}
+/** Fin du remplissage à la cafetière. */
+function servir(pos) {
+    const cle = cleCase(pos);
+    jeu.cafes.set(cle, (jeu.cafes.get(cle) ?? 0) + 1);
+    donner('cafe');
+}
+function boire() {
+    if (jeu.etat !== 'jeu' || jeu.occupe || jeu.gorgee) return;
+    if (!jeu.tasse) { message(chapitre.cafes ? 'Pas de café… Trouve une cafetière !' : 'Pas de café dans ton sac.', 3); return; }
+    jeu.gorgee = { t: 0, duree: jeu.tasse.gorgees === 1 ? 4.2 : 2, de: jeu.tasse.niveau, bu: false };
+}
+const doux = (x) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
+/** La main gauche : elle sort, se remplit, porte la tasse aux lèvres. */
+function animerTasse(dt) {
+    const g = jeu.gorgee, verse = jeu.occupe?.cafe ? 1 - jeu.occupe.reste / jeu.occupe.total : 0, tenue = ((jeu.tasse && jeu.enMain === 'cafe') || g || verse) && !jeu.joueur.cache;
+    animerMains(dt, verse);
+    let niveau = jeu.tasse?.niveau ?? doux((verse - 0.2) / 0.75), leve = 0, bascule = 0;
+    if (g) {
+        g.t += dt;
+        const finale = jeu.tasse.gorgees === 1 || g.derniere, monte = doux(g.t / 0.5), baisse = doux((g.duree - g.t) / 0.5), bu = doux((g.t - 0.6) / 0.8);
+        leve = Math.min(monte, baisse); bascule = leve * (0.5 + 0.35 * bu * (finale ? 1 : 0.4));
+        niveau = g.de - bu / 3;
+        if (finale) { const lit = doux((g.t - 1.6) / 0.5); leve *= 1 - 0.32 * lit; bascule += 0.42 * lit * leve; } // on lit le fond de la tasse
+        if (g.t > 0.7 && !g.bu) {
+            g.bu = true; g.derniere = finale;
+            son.gorgee();
+            jeu.energie = jeu.tasse.boire(jeu.energie);
+            ecranSac.oublier('cafe'); majBarre();
+        }
+        if (g.t >= g.duree) { jeu.gorgee = null; if (jeu.tasse.vide) finirTasse(); }
+    }
+    jeu.energie = Math.max(0, jeu.energie - (jeu.etat === 'jeu' ? dt : 0));
+    if (!tasse3d) return;
+    const k = tasse3d;
+    k.sorti += ((tenue ? 1 : 0) - k.sorti) * Math.min(1, dt * 6);
+    mainTasse.visible = k.sorti > 0.02;
+    if (!mainTasse.visible) return;
+    const pas = jeu.joueur.court ? 13 : 8, balance = jeu.joueur.marche ? Math.sin(jeu.temps * pas + 0.6) : Math.sin(jeu.temps * 1.4) * 0.3;
+    const mele = (a, b) => a + (b - a) * leve;
+    mainTasse.position.set(mele(-0.17, -0.005) + balance * 0.005 * (1 - leve), mele(-0.19 - (1 - k.sorti) * 0.3, -0.125) + Math.abs(balance) * 0.006 * (1 - leve), mele(-0.4, -0.2));
+    mainTasse.rotation.set(mele(0.12, 0) + bascule, mele(0.25, 0), balance * 0.02 * (1 - leve));
+    if (verse) { mainTasse.position.x += 0.06; mainTasse.position.y += 0.05; }
+    verseuse.visible = !!verse;
+    verseuse.position.set(0.012, 0.15 + 0.12 * (1 - doux(verse / 0.12)), 0); verseuse.rotation.z = -0.5 * (1 - doux(verse / 0.12)) - 0.5 * doux((verse - 0.92) / 0.08);
+    k.tasse.userData.niveau(Math.max(0, niveau));
+    k.tasse.userData.animer(jeu.temps, (verse ? verse : 1) * (monde.clarte ?? 1) * (1 - 0.6 * leve));
+    filet.visible = verse > 0.12 && verse < 0.93;
+    if (filet.visible) { const bas = 0.013 + niveau * 0.07, l = 0.14 * Math.min(1, (verse - 0.12) * 12); filet.position.set(0.01, Math.max(bas, 0.15 - l), 0); filet.scale.set(1 + 0.12 * Math.sin(jeu.temps * 40), Math.min(l, 0.15 - bas), 1); }
+}
+function viderTasse() {
+    jeu.tasse = null; jeu.sac.retirer('cafe');
+    if (jeu.enMain === 'cafe') jeu.enMain = jeu.avantCafe === 'cafe' ? null : jeu.avantCafe ?? null;
+    majBarre();
+}
+/** Tasse vide : elle disparaît du sac… et la première du chapitre peut attirer quelqu'un. */
+function finirTasse() {
+    viderTasse();
+    message(`Au fond de la tasse, c’était écrit : « ${chapitre.fondTasse} »`, 5);
+    if (jeu.numero === 0 && !jeu.fondLu && jeu.lui.mode === 'absent') declencher([['derriere', 2.2]]);
+    jeu.fondLu = true;
+}
 
 // ---------- Menu ----------
 $('prenom').value = save.prenom;
@@ -204,16 +381,20 @@ async function lancer(i) {
     carte.encombrer(chapitre.deco);
     monde = new Monde(scene, chapitre, carte);
     chasseur = new Chasseur(carte, chapitre.chasseur);
-    Object.assign(jeu, { numero: i, tache: -1, captures: 0, hurlements: 0, lampe: true, courant: true, panne: 0, sonne: false, lui: { mode: 'absent' }, occupe: null });
+    Object.assign(jeu, { numero: i, tache: -1, captures: 0, hurlements: 0, enMain: null, avantCafe: null, courant: true, panne: 0, sonne: false, lui: { mode: 'absent' }, occupe: null,
+        sac: sacInitial(CHAPITRES, i), tasse: null, energie: 0, gorgee: null, fondLu: false, cafes: new Map() });
+    ecranSac.oublier('cafe'); ecranSac.oublier('dossier');
+    nouvelleTasse();
     Object.assign(chrono, { frayeur: 35 + Math.random() * 25, cap: entrees.yaw, ambiance: 7, suivi: 15 });
     placer(...chapitre.depart);
     // Tout préparer maintenant, pour que le visage surgisse sans à-coup.
-    visage.userData.montrer(true); visage.position.z = -0.5; lui.visible = true; rideau.visible = true; rideau.position.z = -30;
+    visage.userData.montrer(true); visage.position.z = -0.5; lui.visible = true; rideau.visible = true; rideau.position.z = -30; mainTasse.visible = true;
     renderer.shadowMap.needsUpdate = true;
     for (const t of visage.userData.textures) renderer.initTexture(t);
     renderer.render(scene, camera);
-    visage.userData.montrer(false); lui.visible = false; rideau.visible = false; rideau.position.z = -1.35;
+    visage.userData.montrer(false); lui.visible = false; rideau.visible = false; rideau.position.z = -1.35; mainTasse.visible = false;
     majBadge();
+    ecranSac.vignette('lampe');
     son.boiteMusique();
     $('titre-chapitre').textContent = chapitre.titre;
     await raconter(chapitre.intro);
@@ -231,7 +412,7 @@ async function tacheSuivante() {
     jouer();
     majBut();
     await declencher(t.avant);
-    if (jeu.tache === 0 && jeu.numero === 0) message('F : allumer ou éteindre ta lampe torche', 6);
+    if (jeu.tache === 0) message(chapitre.eteint ? 'Il fait noir… Touche 1 : prends ta lampe torche !' : 'Touches 1, 2, 3… ou molette : choisir ce que tu tiens', 6);
 }
 function majBut() {
     const t = chapitre.taches[jeu.tache];
@@ -268,6 +449,7 @@ function chercherCible() {
     if (j.cache) return { type: 'sortir', verbe: 'Sortir de la cachette' };
     for (const id of t.cibles) if (!jeu.faits.has(id)) choix.push({ type: 'tache', id, verbe: t.verbe, pos: chapitre.objets[id] });
     for (const pos of chapitre.cachettes ?? []) choix.push({ type: 'cachette', verbe: 'Se cacher', pos });
+    if (!jeu.tasse) for (const pos of chapitre.cafes ?? []) if ((jeu.cafes.get(cleCase(pos)) ?? 0) < TASSES_PAR_CAFETIERE) choix.push({ type: 'cafe', verbe: chapitre.verbeCafe, pos });
     for (const { nom, g, bavarde } of monde.collegues.values()) {
         if (bavarde && g.visible) choix.push({ type: 'parler', verbe: `Parler à ${nom}`, texte: bavarde, pos: [g.position.x / 1.6, g.position.z / 1.6] });
     }
@@ -290,7 +472,9 @@ function seCacher() {
 async function agir() {
     if (jeu.etat !== 'jeu' || jeu.occupe) return;
     const k = chercherCible(), t = ici();
-    if (!k) return;
+    if (!k && jeu.enMain === 'cafe') { boire(); return; }
+    if (!k || jeu.gorgee) return;
+    if (k.type === 'cafe' || t.donne?.[k.id] === 'cafe') { jeu.occupe = { ...k, cafe: true, reste: 3.2, total: 3.2 }; son.verser(3); return; }
     if (k.type === 'sortir') { jeu.joueur.cache = false; son.grincement(); bonMoment('sortie'); return; }
     if (k.type === 'cachette') { seCacher(); return; }
     if (k.type === 'parler') { await dire([k.texte]); jouer(); return; }
@@ -299,8 +483,10 @@ async function agir() {
     await accomplir(k.id);
 }
 async function accomplir(id) {
-    const t = ici();
+    const t = ici(), { cafe, pos } = jeu.occupe ?? {};
     jeu.occupe = null;
+    if (cafe) servir(pos);
+    if (!id) return;
     son.clic();
     jeu.fois++;
     if (t.fois && jeu.fois < t.fois) { declencher([[t.chaque, jeu.fois]]); return; }
@@ -312,9 +498,13 @@ async function accomplir(id) {
     if (t.cacher) seCacher();
     if (t.liberer) { const { visage: v, vide } = monde.collegues.get(t.liberer[id]).g.userData; v.visible = true; vide.visible = false; }
     declencher(t.avantDire);
+    const cadeau = t.donne?.[id];
     await dire(t.direPour?.[id]);
+    if (cadeau && cadeau !== 'cafe' && t.cibles.length > 1) donner(cadeau);
     if (jeu.faits.size < t.cibles.length) { jouer(); majBut(); return; }
     await dire(t.dire);
+    if (cadeau && cadeau !== 'cafe' && t.cibles.length === 1) donner(cadeau);
+    if (t.retire) { jeu.sac.retirer(t.retire); if (jeu.enMain === t.retire) jeu.enMain = null; majBarre(); }
     if (t.question) await question(t.question);
     if (t.cacher) jeu.joueur.cache = false;
     await declencher(t.apres);
@@ -336,7 +526,7 @@ function devant(d) {
 }
 const EVENEMENTS = {
     panne: (s) => { jeu.panne = s; son.panne(); },
-    courant: (oui) => { jeu.courant = oui; if (oui) son.fait(); else { son.panne(); jeu.lampe = true; message('F : allumer ou éteindre ta lampe'); } },
+    courant: (oui) => { jeu.courant = oui; if (oui) son.fait(); else { son.panne(); if (jeu.enMain !== 'lampe') message('Plus de lumière ! Vite, touche 1 : ta lampe torche !', 6); } },
     porte: () => son.porte(),
     sonner: () => { jeu.sonne = true; },
     tele: (oui) => { monde.tele(oui); if (oui) son.panne(); },
@@ -383,7 +573,9 @@ async function grosPlan(duree, attente = 0.75) {
     arreter('attrape');
     jeu.occupe = null;
     demasquer(false);
-    lui.visible = main.visible = false;
+    lui.visible = main.visible = mainTasse.visible = mainObjet.visible = false;
+    jeu.gorgee = null;
+    if (jeu.tasse?.vide) viderTasse();
     $('message').classList.remove('visible');
     document.body.classList.add('horreur');
     const { poser, montrer } = visage.userData, style = attente > 0.4 ? entree++ % 3 : 0; // de face, du plafond, de côté
@@ -433,7 +625,6 @@ async function grosPlan(duree, attente = 0.75) {
     rideau.visible = false;
     monde.lueur.intensity = lueur;
     document.body.classList.remove('horreur');
-    main.visible = true;
 }
 /** Il attrape la joueuse, puis elle reprend au dernier point sûr. */
 async function attrape() {
@@ -513,12 +704,12 @@ function ecrire(element, texte) { if (element.textContent !== texte) element.tex
 function bougerJoueur(dt) {
     const j = jeu.joueur, d = entrees.direction();
     if (jeu.occupe) {
-        if (d.bouge) { jeu.occupe = null; message('Reste sur place pour finir.', 2); }
+        if (d.bouge) { jeu.occupe = null; son.stopVerser(); message('Reste sur place pour finir.', 2); }
         else if ((jeu.occupe.reste -= dt) <= 0) accomplir(jeu.occupe.id);
     }
     const marche = d.bouge && !j.cache;
     if (marche) {
-        const v = (d.court ? 3.8 : 2.4) * dt, s = Math.sin(entrees.yaw), c = Math.cos(entrees.yaw);
+        const v = (d.court ? 3.8 : 2.4) * (jeu.energie > 0 ? 1.15 : 1) * dt, s = Math.sin(entrees.yaw), c = Math.cos(entrees.yaw);
         Object.assign(j, carte.collision(j.x + (d.x * c - d.y * s) * v, j.z + (-d.x * s - d.y * c) * v, 0.35));
         chrono.pas += dt * (d.court ? 1.6 : 1);
         if (chrono.pas > 0.55) { chrono.pas = 0; son.monPas(); }
@@ -531,9 +722,9 @@ function bougerJoueur(dt) {
         const ex = j.x - g.position.x, ez = j.z - g.position.z, d2 = Math.hypot(ex, ez);
         if (g.visible && d2 > 0 && d2 < 0.55) Object.assign(j, carte.collision(g.position.x + ex / d2 * 0.55, g.position.z + ez / d2 * 0.55, 0.35));
     }
-    j.court = marche && d.court;
+    j.court = marche && d.court; j.marche = marche;
     const balance = marche ? Math.sin(jeu.temps * (d.court ? 13 : 8)) : Math.sin(jeu.temps * 1.4) * 0.3;
-    main.position.set(0.24 + balance * 0.008, -0.2 + Math.abs(balance) * 0.008, -0.46);
+    main.position.set(0.24 + balance * 0.008, -0.155 + Math.abs(balance) * 0.008, -0.46);
     main.rotation.set(0.06, 0.1, balance * 0.03);
     camera.position.set(j.x, OEIL + (marche ? Math.sin(jeu.temps * (d.court ? 13 : 8)) * 0.035 : 0), j.z);
     camera.rotation.set(entrees.pitch, entrees.yaw, 0);
@@ -609,10 +800,12 @@ function ambiance(dt, dist) {
     jeu.panne -= dt;
     const allume = jeu.courant && jeu.panne <= 0;
     monde.eclairer(allume ? (jeu.gresille > 0 ? 0.45 + 0.3 * Math.sin(jeu.temps * 14) : 1) : 0, jeu.temps, jeu.joueur);
-    ambiante.intensity = chapitre.ambiante * (allume ? 1 : 0.45);
-    torche.intensity = jeu.lampe && (jeu.panne <= 0) ? 24 * presDesGens() * (1 - danger * 0.4 * (0.5 + 0.5 * Math.sin(jeu.temps * 8))) : 0;
+    // Bien éclairé tant que les néons marchent ; plus ils meurent, plus la lampe torche devient utile.
+    const vivantes = chapitre.eteint ? 1 : 0.35 + 0.65 * monde.lampes.filter((l) => l.active).length / monde.lampes.length;
+    ambiante.intensity = allume ? chapitre.ambiante * vivantes : 0.42;
+    torche.intensity = sortiLampe > 0.5 && jeu.enMain === 'lampe' && (jeu.panne <= 0) ? 24 * presDesGens() * (1 - danger * 0.4 * (0.5 + 0.5 * Math.sin(jeu.temps * 8))) : 0;
     main.children[2].visible = torche.intensity > 0;
-    const voile = (0.5 + danger * 0.4).toFixed(1);
+    const voile = (0.5 + danger * 0.4 - (jeu.energie > 0 ? 0.3 : 0)).toFixed(1);
     if (voile !== chrono.voile) { chrono.voile = voile; $('voile').style.opacity = voile; }
     const image = Math.floor(jeu.temps * 12);
     if (image !== chrono.image) { chrono.image = image; $('grain').style.transform = `translate(${(image * 73) % 256}px, ${(image * 131) % 256}px)`; }
@@ -626,10 +819,15 @@ function interfaceJeu() {
     $('jauge').hidden = !jeu.occupe;
     if (jeu.occupe) $('jauge-plein').style.width = `${(1 - jeu.occupe.reste / jeu.occupe.total) * 100}%`;
     $('fentes').hidden = !jeu.joueur.cache;
+    $('btn-boire').hidden = !jeu.tasse;
+    $('energie').hidden = jeu.energie <= 0;
+    if (jeu.energie > 0) $('energie-plein').style.width = `${Math.round(jeu.energie / ENERGIE_MAX * 100)}%`;
+    $('chaleur').classList.toggle('visible', !!jeu.gorgee?.bu);
 }
 function boucle() {
     requestAnimationFrame(boucle);
     const ecart = horloge.getDelta(), dt = Math.min(ecart, 0.05);
+    if (jeu.etat === 'sac') { ecranSac.dessiner(horloge.elapsedTime, dt); return; }
     if (jeu.etat !== 'jeu' && jeu.etat !== 'dialogue') return;
     jeu.temps += dt;
     fluidifier(ecart * 1000);
@@ -638,11 +836,12 @@ function boucle() {
     const dist = bougerLui(dt);
     if (jeu.etat === 'attrape') return;
     ambiance(dt, dist);
+    animerTasse(dt);
     monde.animer(jeu.temps);
     monde.regarder(jeu.joueur, jeu.temps);
     interfaceJeu();
     if (chrono.tic = !chrono.tic) renderer.shadowMap.needsUpdate = true; // ombres une image sur deux
     renderer.render(scene, camera);
 }
-if (new URLSearchParams(location.search).has('test')) window.jeu = Object.assign(jeu, { entrees, CHAPITRES, renderer, declencher, chrono });
+if (new URLSearchParams(location.search).has('test')) window.jeu = Object.assign(jeu, { entrees, CHAPITRES, renderer, declencher, chrono, donner, boire, prendre, basculerSac, ecranSac, accomplir, monde: () => monde });
 boucle();
